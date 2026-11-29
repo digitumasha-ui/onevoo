@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /dashboard/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /auth
+Disallow: /studio
+Disallow: /enterprise-hub
+Disallow: /opportunities
+Disallow: /booking-confirmation
+Disallow: /api/
+
+Sitemap: https://www.onevoo.in/sitemap.xml
+Sitemap: https://www.onevoo.in/video-sitemap.xml

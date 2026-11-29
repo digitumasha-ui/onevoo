@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" fill="none">
+  <rect width="1200" height="675" fill="#121318"/>
+  <rect x="40" y="40" width="1120" height="595" rx="24" fill="#1A1C23" stroke="#E86246" stroke-opacity="0.32" stroke-width="1.5"/>
+  <circle cx="980" cy="180" r="180" fill="#E86246" fill-opacity="0.08"/>
+  <line x1="90" y1="220" x2="420" y2="220" stroke="#E86246" stroke-width="2" stroke-opacity="0.75"/>
+  <text x="90" y="195" fill="#E86246" font-family="monospace" font-size="20" letter-spacing="4">ONEVOO EDITORIAL JOURNAL</text>
+  <text x="90" y="310" fill="#F5F5F7" font-family="sans-serif" font-size="52" font-weight="700">Short-Form Video &amp;</text>
+  <text x="90" y="378" fill="#F5F5F7" font-family="sans-serif" font-size="52" font-weight="700">Creator Production Guides</text>
+  <text x="90" y="455" fill="#A3A8B8" font-family="sans-serif" font-size="24">Practical workflows for Indian creators, studios, and brand teams.</text>
+</svg>

@@ -1,0 +1,39 @@
+# Environment variables (NEVER COMMIT SENSITIVE SECRETS OR KEYS)
+.env
+.env.*
+!.env.example
+*.env
+
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Production build artifacts
+dist/
+dist-ssr/
+*/dist/
+.vercel/
+.vercel
+
+# Neon configuration
+.neon
+.neon/
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
