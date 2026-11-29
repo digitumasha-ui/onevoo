@@ -9,6 +9,14 @@ import { fileURLToPath } from 'url';
 import multer from 'multer';
 import { sql, initializeDatabase, isRealDbConfigured } from './db.js';
 import { uploadVideoToCloudinary, uploadImageToCloudinary, cloudinaryConfig } from './cloudinary.js';
+import {
+  sendEmail,
+  sendWelcomeEmail,
+  sendVerificationCodeEmail,
+  sendContactInquiryNotification,
+  sendBookingConfirmationEmail,
+  verifyEmailConnection
+} from './emailService.js';
 
 import fs from 'fs';
 
@@ -227,6 +235,11 @@ app.post('/api/auth/signup', async (req, res) => {
       // Keep fallback sync
       FALLBACK_USERS.set(cleanEmail, { user, profile: { ...profile, password_hash: passwordHash } });
 
+      // Dispatch branded Welcome Email asynchronously
+      sendWelcomeEmail({ to: cleanEmail, name: fullName.trim() }).catch((err) =>
+        console.warn('[Signup] Welcome email send notice:', err.message)
+      );
+
       return res.status(201).json({
         message: 'Account created and verified successfully in Neon PostgreSQL!',
         token,
@@ -275,6 +288,12 @@ app.post('/api/auth/signup', async (req, res) => {
       );
 
       const { password_hash, ...safeUser } = fallbackUser;
+
+      // Dispatch branded Welcome Email asynchronously
+      sendWelcomeEmail({ to: cleanEmail, name: fullName.trim() }).catch((err) =>
+        console.warn('[Signup Fallback] Welcome email send notice:', err.message)
+      );
+
       return res.status(201).json({
         message: 'Account created and verified successfully!',
         token,
@@ -366,6 +385,11 @@ app.post('/api/auth/clerk-sync', async (req, res) => {
         { expiresIn: '30d' }
       );
 
+      // Dispatch welcome email to new Google/Clerk authenticated user
+      sendWelcomeEmail({ to: cleanEmail, name: finalName }).catch((err) =>
+        console.warn('[Clerk Sync] Welcome email send notice:', err.message)
+      );
+
       return res.status(201).json({
         message: 'Account created and verified successfully via Clerk Google OAuth!',
         token,
@@ -425,6 +449,11 @@ app.post('/api/auth/clerk-sync', async (req, res) => {
         { userId: fallbackUser.id, email: fallbackUser.email, role: fallbackUser.role, clerkId },
         JWT_SECRET,
         { expiresIn: '30d' }
+      );
+
+      // Dispatch welcome email to new Google/Clerk authenticated user
+      sendWelcomeEmail({ to: cleanEmail, name: finalName }).catch((err) =>
+        console.warn('[Clerk Sync Fallback] Welcome email send notice:', err.message)
       );
 
       return res.status(201).json({
@@ -673,6 +702,145 @@ app.get('/api/auth/me', authenticateToken, async (req, res) => {
     return res.json({ user: fallbackUser, profile: fallbackProfile });
   } catch (err) {
     console.error('Me endpoint error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/* ==============================================================================
+ * EMAIL SERVICE API ENDPOINTS & OTP STORE
+ * ============================================================================== */
+const EMAIL_OTP_STORE = new Map(); // email.toLowerCase() -> { code, expiresAt, attempts }
+
+// Clean up expired OTPs periodically (every 10 minutes)
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, data] of EMAIL_OTP_STORE.entries()) {
+    if (data.expiresAt < now) {
+      EMAIL_OTP_STORE.delete(key);
+    }
+  }
+}, 10 * 60 * 1000);
+
+// 4.1 Check Email Configuration & Status
+app.get('/api/email/status', async (_req, res) => {
+  try {
+    const status = await verifyEmailConnection();
+    res.json(status);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 4.2 Send Test Email
+app.post('/api/email/test', async (req, res) => {
+  try {
+    const { to, name = 'Test User', type = 'welcome' } = req.body || {};
+    if (!to) {
+      return res.status(400).json({ error: 'Target email "to" is required' });
+    }
+
+    let result;
+    if (type === 'welcome') {
+      result = await sendWelcomeEmail({ to, name });
+    } else if (type === 'otp') {
+      const sampleCode = Math.floor(100000 + Math.random() * 900000).toString();
+      result = await sendVerificationCodeEmail({ to, name, code: sampleCode, expiryMinutes: 15 });
+    } else {
+      result = await sendEmail({
+        to,
+        subject: req.body.subject || 'Onevoo System Test Email',
+        text: req.body.text || 'This is a test email sent from the Onevoo server.',
+        html: req.body.html,
+      });
+    }
+
+    res.json({
+      message: 'Email test completed successfully',
+      result,
+    });
+  } catch (err) {
+    console.error('Email test error:', err);
+    res.status(500).json({ error: err.message || 'Failed to dispatch test email' });
+  }
+});
+
+// 4.3 Request Email Verification Code (OTP)
+app.post('/api/email/send-otp', async (req, res) => {
+  try {
+    const { email, name = 'Creator' } = req.body || {};
+    if (!email) {
+      return res.status(400).json({ error: 'Email address is required' });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = Date.now() + 15 * 60 * 1000; // 15 minutes
+
+    EMAIL_OTP_STORE.set(cleanEmail, { code, expiresAt, attempts: 0 });
+
+    const result = await sendVerificationCodeEmail({
+      to: cleanEmail,
+      name,
+      code,
+      expiryMinutes: 15,
+    });
+
+    res.json({
+      success: true,
+      message: `A 6-digit verification code has been sent to ${cleanEmail}.`,
+      mode: result.mode,
+    });
+  } catch (err) {
+    console.error('Send OTP error:', err);
+    res.status(500).json({ error: err.message || 'Failed to send OTP code' });
+  }
+});
+
+// 4.4 Verify Email OTP Code
+app.post('/api/email/verify-otp', (req, res) => {
+  try {
+    const { email, code } = req.body || {};
+    if (!email || !code) {
+      return res.status(400).json({ error: 'Email and 6-digit code are required' });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const record = EMAIL_OTP_STORE.get(cleanEmail);
+
+    if (!record) {
+      return res.status(400).json({
+        error: 'No active verification code found for this email. Please request a new one.',
+      });
+    }
+
+    if (Date.now() > record.expiresAt) {
+      EMAIL_OTP_STORE.delete(cleanEmail);
+      return res.status(400).json({
+        error: 'Verification code has expired. Please request a new code.',
+      });
+    }
+
+    if (record.code !== String(code).trim()) {
+      record.attempts = (record.attempts || 0) + 1;
+      if (record.attempts >= 5) {
+        EMAIL_OTP_STORE.delete(cleanEmail);
+        return res.status(400).json({
+          error: 'Too many incorrect attempts. Please request a fresh verification code.',
+        });
+      }
+      return res.status(400).json({
+        error: 'Invalid verification code. Please check and try again.',
+      });
+    }
+
+    // Success - consume code
+    EMAIL_OTP_STORE.delete(cleanEmail);
+    res.json({
+      success: true,
+      verified: true,
+      message: 'Email address verified successfully!',
+    });
+  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
@@ -3437,7 +3605,16 @@ app.post('/api/public/contact', (req, res) => {
     createdAt: new Date().toISOString(),
   };
   IN_MEMORY_CONTACT_INQUIRIES.push(entry);
-  res.status(201).json({ success: true, id: entry.id, message: 'Inquiry received.' });
+
+  // Send email notification to admin & confirmation receipt to visitor
+  sendContactInquiryNotification({
+    name: entry.name,
+    email: entry.email,
+    inquiryType: entry.inquiryType,
+    message: entry.message,
+  }).catch((err) => console.warn('[Contact] Email dispatch notice:', err.message));
+
+  res.status(201).json({ success: true, id: entry.id, message: 'Inquiry received and notification queued.' });
 });
 
 // Dynamic robots.txt
