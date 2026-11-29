@@ -73,10 +73,29 @@ export const AuthProvider = ({ children }) => {
   };
 
   // Sync Clerk OAuth / Gmail User
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
+
+  const completeOnboarding = () => {
+    if (user?.email) {
+      try {
+        localStorage.setItem(`onevoo_onboarded_${user.email.toLowerCase()}`, "1");
+      } catch {
+        // ignore
+      }
+    }
+    setNeedsOnboarding(false);
+  };
+
   const syncClerkUser = async ({ email, fullName, avatarUrl, clerkId, clerkToken, city, role }) => {
     const data = await neonAuth.syncClerkUser({ email, fullName, avatarUrl, clerkId, clerkToken, city, role });
     setUser(data.user);
     setProfile(data.profile);
+    if (data?.isNewUser && data?.user?.email) {
+      const alreadyDone = localStorage.getItem(`onevoo_onboarded_${data.user.email.toLowerCase()}`);
+      if (!alreadyDone) {
+        setNeedsOnboarding(true);
+      }
+    }
     return data;
   };
 
@@ -141,6 +160,8 @@ export const AuthProvider = ({ children }) => {
         isAuthenticated: Boolean(user),
         isVerified,
         isAdmin,
+        needsOnboarding,
+        completeOnboarding,
         dbStatus,
         login,
         adminLogin,

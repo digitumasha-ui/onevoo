@@ -1192,14 +1192,21 @@ app.post('/api/monitoring/vitals', (req, res) => {
 // 5. Update Profile
 app.put('/api/auth/profile', authenticateToken, async (req, res) => {
   try {
-    const { handle, niche, city, bio, followersCount, engagementRate, avatar_url, avatarUrl } = req.body;
+    const { handle, niche, city, bio, role, fullName, followersCount, engagementRate, avatar_url, avatarUrl } = req.body;
     const targetAvatar = avatar_url || avatarUrl;
+    const safeRole = role === 'brand' || role === 'creator' ? role : null;
+    const cleanHandle = handle ? (String(handle).startsWith('@') ? String(handle).trim() : `@${String(handle).trim()}`) : null;
 
     try {
-      if (targetAvatar) {
+      if (targetAvatar || safeRole || city || fullName) {
         await sql`
           UPDATE users
-          SET avatar_url = ${targetAvatar}, updated_at = now()
+          SET
+            avatar_url = COALESCE(${targetAvatar || null}, avatar_url),
+            role = COALESCE(${safeRole}, role),
+            city = COALESCE(${city || null}, city),
+            full_name = COALESCE(${fullName ? fullName.trim() : null}, full_name),
+            updated_at = now()
           WHERE id = ${req.userId};
         `;
       }
@@ -1207,13 +1214,14 @@ app.put('/api/auth/profile', authenticateToken, async (req, res) => {
       const updated = await sql`
         UPDATE profiles
         SET
-          handle = COALESCE(${handle}, handle),
-          niche = COALESCE(${niche}, niche),
-          city = COALESCE(${city}, city),
-          bio = COALESCE(${bio}, bio),
-          followers_count = COALESCE(${followersCount}, followers_count),
-          engagement_rate = COALESCE(${engagementRate}, engagement_rate),
-          avatar_url = COALESCE(${targetAvatar}, avatar_url),
+          handle = COALESCE(${cleanHandle}, handle),
+          niche = COALESCE(${niche || null}, niche),
+          city = COALESCE(${city || null}, city),
+          bio = COALESCE(${bio || null}, bio),
+          full_name = COALESCE(${fullName ? fullName.trim() : null}, full_name),
+          followers_count = COALESCE(${followersCount ?? null}, followers_count),
+          engagement_rate = COALESCE(${engagementRate ?? null}, engagement_rate),
+          avatar_url = COALESCE(${targetAvatar || null}, avatar_url),
           updated_at = now()
         WHERE id = ${req.userId}
         RETURNING *;

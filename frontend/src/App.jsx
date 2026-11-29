@@ -31,6 +31,7 @@ const PressPage = lazy(() => import('./components/public/PressPage'));
 const ContactPage = lazy(() => import('./components/public/ContactPage'));
 const MySpace = lazy(() => import('./components/viewer/MySpace'));
 import OnboardingModal from './components/onboarding/OnboardingModal';
+import PostSignupOnboardingModal from './components/onboarding/PostSignupOnboardingModal';
 import PwaInstallBanner from './components/pwa/PwaInstallBanner';
 
 // Lazy load auxiliary pages & Enterprise Studio Modules
@@ -171,6 +172,7 @@ function App() {
                   </div>
                   <Footer />
                   <BackToTopButton />
+                  <PostSignupOnboardingModal />
                   <PwaInstallBanner />
                 </CoreAppShell>
               </Router>
