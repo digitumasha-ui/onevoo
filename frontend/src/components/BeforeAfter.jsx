@@ -307,7 +307,7 @@ function UploadPanel() {
         </h3>
 
         <p style={{ color: "var(--text-muted)", fontSize: "14px", lineHeight: 1.55, margin: "0 0 20px", wordBreak: "break-word" }}>
-          Upload your signature short-video reel, food ASMR, or lifestyle campaign. Onevoo’s AI matching engine evaluates your editing tempo, color grading, and voiceover clarity to pair you directly with premium brand briefs. Approved reels are featured dynamically in the <strong>Creator Stories & Hits</strong> section!
+          Upload your signature short-video reel, food ASMR, or lifestyle campaign. Onevoo reviews your 9:16 framing, safe-zone compliance, and audio clarity to connect you directly with relevant brand briefs. Approved reels are featured in the <strong>Creator Stories & Hits</strong> section!
         </p>
 
         <div className="collab-chips-row">
@@ -1098,7 +1098,7 @@ export default function BeforeAfter() {
         <div className="flow-badge-pill" style={{ display: "inline-flex", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
           <span className="pulse-emerald-ring" style={{ width: "7px", height: "7px", flexShrink: 0 }} />
           <span className="tech-label-mono flow-header-badge-text">
-            PARADIGM SHIFT • SOLO CREATOR HEADACHES VS. MANAGED CREATIVE OS
+            WORKFLOW COMPARISON • SOLO CREATOR HEADACHES VS. MANAGED CREATIVE OS
           </span>
         </div>
 
@@ -1108,7 +1108,7 @@ export default function BeforeAfter() {
         </h2>
 
         <p className="flow-header-desc">
-          See how Onevoo transforms the broken legacy creator experience—chasing invoices for 90 days, endless unpaid revision loops, and vague DMs—into a streamlined, 100% escrow-backed creative engine.
+          See how Onevoo replaces the broken legacy creator experience—chasing invoices for 90 days, unpaid revision loops, and vague DMs—with a structured, 100% escrow-backed creative workflow.
         </p>
       </div>
 

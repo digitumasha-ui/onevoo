@@ -214,7 +214,7 @@ export const CREATOR_STORIES = [
     brand: "Samsung Galaxy Ultra Campaign",
     payout: "₹1,75,000 Escrow Locked",
     stickerText: "Koramangala Tech Crawl ⚡ BLR",
-    caption: "From filter coffee in Indiranagar to 4K low-light stress testing. Onevoo handles my brand contracts seamlessly.",
+    caption: "From filter coffee in Indiranagar to 4K low-light stress testing. Onevoo keeps my brand contracts clean and on schedule.",
     bio: "Tech Architect & Consumer Hardware Reviewer • 410K Community",
     badge: "Tech Lead"
   },

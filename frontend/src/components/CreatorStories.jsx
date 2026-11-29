@@ -556,7 +556,7 @@ export default function CreatorStories() {
               </span>
             </div>
             <h4 style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "var(--paper-soft, #f8fafc)", letterSpacing: "-0.01em" }}>
-              Elevate Your Creative Independence on Onevoo
+              Build Your Creative Independence on Onevoo
             </h4>
             <p style={{ margin: "3px 0 0", fontSize: "12.5px", color: "var(--text-muted, #94a3b8)", lineHeight: 1.4 }}>
               Direct brand collaborations, transparent milestone escrow payments, and zero platform commission.

@@ -255,7 +255,7 @@ const OpportunitiesPage = () => {
                 value={sortBy}
                 onChange={e => setSortBy(e.target.value)}
               >
-                <option value="match-desc" style={{ background: '#111' }}>★ Highest AI Profile Match</option>
+                <option value="match-desc" style={{ background: '#111' }}>★ Best Profile Match</option>
                 <option value="payout-desc" style={{ background: '#111' }}>💰 Payout: High to Low</option>
                 <option value="payout-asc" style={{ background: '#111' }}>Payout: Low to High</option>
                 <option value="newest" style={{ background: '#111' }}>Newest Added</option>

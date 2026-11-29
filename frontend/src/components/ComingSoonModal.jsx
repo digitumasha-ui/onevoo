@@ -19,7 +19,7 @@ export default function ComingSoonModal({ isOpen, onClose, modalData }) {
     highlights: [
       "Instant Escrow Payout Guarantee",
       "Automated Brand Contract Generation",
-      "AI Creator Rate Card Matching",
+      "Smart Creator Rate Card Matching",
       "Direct Agency & Brand Invoicing"
     ]
   };

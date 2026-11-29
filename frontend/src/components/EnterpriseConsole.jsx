@@ -172,7 +172,7 @@ export default function EnterpriseConsole() {
       if (data.success) {
         setScanResult(data);
         addNotification({
-          title: data.complianceScore >= 80 ? "AI Content QA Certified" : "AI Compliance Warning",
+          title: data.complianceScore >= 80 ? "Content QA Certified" : "Compliance Warning",
           message: `${mediaTitle} scored ${data.complianceScore}/100. Safe-zone: ${data.safeZonePassed ? "PASS ✓" : "FAIL ⚠️"} • Exclusivity: ${data.exclusivityPassed ? "PASS ✓" : "FAIL ⚠️"}.`,
           type: "task",
           status: data.complianceScore >= 80 ? "VERIFIED" : "ATTENTION",
@@ -375,7 +375,7 @@ export default function EnterpriseConsole() {
               ENTERPRISE <em>CONTROL CONSOLE</em>
             </h1>
             <p className="enterprise-subtitle">
-              Global FX hedging, instant creator invoice factoring, programmatic AI safe-zone QA, certified ESG carbon logistics, and multi-party arbitrated dispute nodes.
+              Global FX hedging, instant creator invoice factoring, automated safe-zone QA, certified ESG carbon logistics, and multi-party arbitrated dispute nodes.
             </p>
           </div>
 
@@ -408,7 +408,7 @@ export default function EnterpriseConsole() {
           {[
             { id: "fx", label: "🌐 FX Hedging & Escrow", num: "01" },
             { id: "factoring", label: "⚡ Invoice Factoring (95%)", num: "02" },
-            { id: "compliance", label: "🛡️ AI Safe-Zone Scanner", num: "03" },
+            { id: "compliance", label: "🛡️ Safe-Zone Scanner", num: "03" },
             { id: "esg", label: "🌿 ESG Carbon Ledger", num: "04" },
             { id: "disputes", label: "⚖️ Dispute Arbitration", num: "05" },
             { id: "moderation", label: "🎬 Reel Moderation Desk", num: "06" },
@@ -783,7 +783,7 @@ export default function EnterpriseConsole() {
             </div>
 
             <h3 className="font-display" style={{ fontSize: "20px", margin: "0 0 10px" }}>
-              AI CONTENT QA & SAFE-ZONE SCANNER
+              CONTENT QA & SAFE-ZONE SCANNER
             </h3>
             <p style={{ fontSize: "13px", color: "var(--text-muted)", marginBottom: "20px" }}>
               Ensure 9:16 reels do not overlap Instagram/TikTok UI overlay boundaries and verify brand exclusivity clauses.
@@ -866,7 +866,7 @@ export default function EnterpriseConsole() {
                   background: "linear-gradient(135deg, rgba(112, 37, 225, 0.25), rgba(197, 140, 19, 0.25))",
                 }}
               >
-                {scanLoading ? "ANALYZING MEDIA KEYFRAMES..." : "🛡️ RUN AI COMPLIANCE & SAFE-ZONE AUDIT"}
+                {scanLoading ? "ANALYZING MEDIA KEYFRAMES..." : "🛡️ RUN COMPLIANCE & SAFE-ZONE AUDIT"}
               </button>
             </div>
           </div>

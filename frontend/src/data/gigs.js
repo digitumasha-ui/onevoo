@@ -715,7 +715,7 @@ export const GIGS = [
   },
   {
     id: 15,
-    title: "Next-Gen Mirrorless Camera Field Test",
+    title: "Mirrorless Camera Field Test",
     brand: "Sony Alpha India",
     brandLogo: "📷",
     city: "Jaipur",
@@ -979,7 +979,7 @@ const additionalCategories = [
   { tag: "Finance", brand: "Zerodha Coin", format: "YouTube Shorts", city: "Bengaluru", base: 140000, img: "https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?q=80&w=870", logo: "📊", desc: "Direct vs Regular mutual funds: How 1% expense ratio saves ₹40 Lakhs over 20 years." },
   { tag: "Tech", brand: "Nothing Phone (3)", format: "Instagram Reel", city: "Bengaluru", base: 155000, img: "https://images.unsplash.com/photo-1598327105666-5b89351aff97?q=80&w=870", logo: "💡", desc: "Glyph Interface LED light patterns synced with custom ringtone composing studio." },
   { tag: "Beauty", brand: "Forest Essentials", format: "Instagram Reel", city: "Jaipur", base: 105000, img: "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?q=80&w=870", logo: "🌸", desc: "Ayurvedic 24K Gold Kumkumadi Night Serum massage routine with kansa wand." },
-  { tag: "Fashion", brand: "Raymond Fine Fabrics", format: "Commercial Shoot", city: "Mumbai", base: 275000, img: "https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=870", logo: "👔", desc: "Bespoke Italian merino wool tuxedo tailoring experience for grand gala season." },
+  { tag: "Fashion", brand: "Raymond Fine Fabrics", format: "Commercial Shoot", city: "Mumbai", base: 275000, img: "https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=870", logo: "👔", desc: "Custom-tailored Italian merino wool tuxedo fitting experience for grand gala season." },
   { tag: "Automotive", brand: "BMW Motorrad India", format: "Commercial Shoot", city: "Pune", base: 230000, img: "https://images.unsplash.com/photo-1558981403-c5f9899a28bc?q=80&w=870", logo: "🏍️", desc: "BMW G310 GS Western Ghats monsoon ride through mountain mist and water crossings." },
   { tag: "Travel", brand: "Sula Vineyards", format: "Instagram Reel", city: "Nashik", base: 88000, img: "https://images.unsplash.com/photo-1506377247377-2a5b3b417ebb?q=80&w=870", logo: "🍇", desc: "Grape stomping festival & barrel room wine tasting tour in sun-drenched vineyards." },
   { tag: "Food", brand: "Sleepy Owl Coffee", format: "TikTok", city: "Delhi NCR", base: 42000, img: "https://images.unsplash.com/photo-1517256064527-09c73fc73e38?q=80&w=870", logo: "🦉", desc: "Cold brew bags overnight steeping hacks for iced vanilla hazelnut latte." },
@@ -1005,7 +1005,7 @@ additionalCategories.forEach((item, index) => {
   const numBudget = item.base;
   GIGS.push({
     id: newId,
-    title: `${item.brand} ${item.tag === 'Tech' ? 'Next-Gen Launch' : item.tag === 'Beauty' ? 'Hydration Glow' : item.tag === 'Fashion' ? 'Runway Edit' : item.tag === 'Automotive' ? 'Electric Drive' : 'Signature Showcase'}`,
+    title: `${item.brand} ${item.tag === 'Tech' ? 'Flagship Launch' : item.tag === 'Beauty' ? 'Hydration Glow' : item.tag === 'Fashion' ? 'Runway Edit' : item.tag === 'Automotive' ? 'Electric Drive' : 'Signature Showcase'}`,
     brand: item.brand,
     brandLogo: item.logo,
     city: item.city,
