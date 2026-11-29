@@ -7710,8 +7710,8 @@ button,
   position: absolute !important;
   top: 52px !important;
   right: 0 !important;
-  width: 390px !important;
-  max-width: 94vw !important;
+  width: min(400px, calc(100vw - 24px)) !important;
+  max-width: calc(100vw - 24px) !important;
   max-height: 580px !important;
   border-radius: 18px !important;
   border: 1px solid rgba(139, 92, 246, 0.35) !important;
@@ -7721,6 +7721,8 @@ button,
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
+  white-space: normal !important;
+  text-align: left !important;
   animation: fadeInDown 0.25s ease !important;
   box-sizing: border-box !important;
 }
@@ -7731,7 +7733,9 @@ button,
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
+  gap: 12px !important;
   background: #181820 !important;
+  box-sizing: border-box !important;
 }
 
 .notification-panel-title {
@@ -7747,16 +7751,39 @@ button,
   padding: 8px 12px !important;
   gap: 6px !important;
   background: #14141a !important;
+  box-sizing: border-box !important;
+  flex-wrap: nowrap !important;
 }
 
 .notification-list-body {
   overflow-y: auto !important;
+  overflow-x: hidden !important;
   flex: 1 !important;
   padding: 12px 14px !important;
   display: flex !important;
   flex-direction: column !important;
   gap: 10px !important;
   background: #111116 !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+}
+
+.notification-flyout-panel .notification-item {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+}
+
+.notification-flyout-panel .notification-item h4,
+.notification-flyout-panel .notification-item p {
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  max-width: 100% !important;
 }
 
 .notification-panel-footer {

@@ -1,90 +1,104 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 
 const NotificationContext = createContext();
 
-const INITIAL_NOTIFICATIONS = [
-  {
-    id: "notif-init-1",
-    title: "Community Event Live & Verified",
-    message: "Your submission 'Onevoo VIP Creator Summit 2026' was verified with studio permit credentials.",
-    type: "submission",
-    status: "ACTIVE",
-    badgeColor: "var(--accent-green)",
-    time: "Just now",
-    timestamp: Date.now() - 1000 * 60 * 5,
-    isRead: false,
-    actionText: "View Event",
-    actionLink: "/opportunities",
-  },
-  {
-    id: "notif-init-2",
-    title: "Escrow Milestone Initialized",
-    message: "Smart Escrow Ledger locked ₹48,450 for Minimalist Furniture Campaign.",
-    type: "escrow",
-    status: "ESCROW LOCKED",
-    badgeColor: "var(--accent-gold)",
-    time: "1 hour ago",
-    timestamp: Date.now() - 1000 * 60 * 60,
-    isRead: false,
-    actionText: "Review Agreement",
-    actionLink: "/terms",
-  },
-  {
-    id: "notif-init-3",
-    title: "Neon Postgres Creator Verified",
-    message: "Connected authority profile @tanvi.creates authenticated with 54,000 reach.",
-    type: "task",
-    status: "VERIFIED",
-    badgeColor: "var(--accent-purple)",
-    time: "Yesterday",
-    timestamp: Date.now() - 1000 * 60 * 60 * 24,
-    isRead: true,
-  },
-];
+export function formatRelativeTime(timestamp) {
+  if (!timestamp) return "Just now";
+  const diffMs = Date.now() - Number(timestamp);
+  const diffSec = Math.max(0, Math.floor(diffMs / 1000));
+  if (diffSec < 60) return "Just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return new Date(Number(timestamp)).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+
+function getActiveUser() {
+  try {
+    const raw = localStorage.getItem("onevoo_user");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 export const NotificationProvider = ({ children }) => {
   const [notifications, setNotifications] = useState(() => {
     try {
       const saved = localStorage.getItem("onevoo_notifications");
-      return saved ? JSON.parse(saved) : INITIAL_NOTIFICATIONS;
+      if (!saved) return [];
+      const parsed = JSON.parse(saved);
+      // Purge any legacy hardcoded demo notifications (notif-init-*)
+      return Array.isArray(parsed)
+        ? parsed.filter((n) => n && !String(n.id).startsWith("notif-init-"))
+        : [];
     } catch {
-      return INITIAL_NOTIFICATIONS;
+      return [];
     }
   });
 
   const [toasts, setToasts] = useState([]);
 
-  // Fetch backend notifications from Neon PostgreSQL
-  useEffect(() => {
-    const fetchBackendNotifications = async () => {
-      try {
-        const res = await fetch("/api/notifications");
-        const data = await res.json();
-        if (data.notifications && data.notifications.length > 0) {
-          const formatted = data.notifications.map((n) => ({
+  // Fetch real-time backend notifications from Neon PostgreSQL / server memory
+  const refreshNotifications = useCallback(async () => {
+    try {
+      const user = getActiveUser();
+      const query = user?.email ? `?email=${encodeURIComponent(user.email)}` : "";
+      const res = await fetch(`/api/notifications${query}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.notifications)) {
+        const formatted = data.notifications.map((n) => {
+          const ts = n.created_at ? new Date(n.created_at).getTime() : Date.now();
+          return {
             id: n.id,
             title: n.title,
             message: n.message,
             type: n.type || "reel_status",
-            status: n.status || "ACTIVE",
-            badgeColor: n.badge_color || (n.status === "NOT APPROVED" ? "var(--accent-rose)" : "var(--accent-green)"),
-            time: "Recently",
-            timestamp: new Date(n.created_at).getTime(),
-            isRead: n.is_read || false,
-          }));
+            status: n.status || "UPDATE",
+            badgeColor:
+              n.badge_color ||
+              (n.status === "NOT APPROVED" || n.status === "REJECTED"
+                ? "var(--accent-rose)"
+                : "var(--accent-green)"),
+            time: formatRelativeTime(ts),
+            timestamp: ts,
+            isRead: Boolean(n.is_read),
+            actionText: n.action_text || null,
+            actionLink: n.action_link || null,
+          };
+        });
 
-          setNotifications((prev) => {
-            const combined = [...formatted, ...prev.filter((p) => !formatted.some((f) => f.id === p.id || f.title === p.title))];
-            return combined;
-          });
-        }
-      } catch {
-        // ignore offline fallback
+        setNotifications((prev) => {
+          const localOnly = prev.filter(
+            (p) =>
+              !String(p.id).startsWith("notif-init-") &&
+              !formatted.some((f) => String(f.id) === String(p.id) || (f.title === p.title && Math.abs(f.timestamp - p.timestamp) < 5000))
+          );
+          return [...formatted, ...localOnly].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        });
       }
-    };
-
-    fetchBackendNotifications();
+    } catch {
+      // ignore offline fallback
+    }
   }, []);
+
+  useEffect(() => {
+    refreshNotifications();
+    const interval = setInterval(refreshNotifications, 15000);
+    const onFocus = () => refreshNotifications();
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("storage", onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("storage", onFocus);
+    };
+  }, [refreshNotifications]);
 
   useEffect(() => {
     try {
@@ -104,15 +118,16 @@ export const NotificationProvider = ({ children }) => {
     actionText = null,
     actionLink = null,
   }) => {
+    const now = Date.now();
     const newNotif = {
-      id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      id: `notif-${now}-${Math.floor(Math.random() * 1000)}`,
       title,
       message,
       type,
       status,
       badgeColor,
       time: "Just now",
-      timestamp: Date.now(),
+      timestamp: now,
       isRead: false,
       actionText,
       actionLink,
@@ -121,7 +136,7 @@ export const NotificationProvider = ({ children }) => {
     setNotifications((prev) => [newNotif, ...prev]);
 
     // Push toast
-    const toastId = `toast-${Date.now()}`;
+    const toastId = `toast-${now}`;
     setToasts((prev) => [...prev, { id: toastId, ...newNotif }]);
 
     setTimeout(() => {
@@ -131,22 +146,45 @@ export const NotificationProvider = ({ children }) => {
     return newNotif;
   };
 
-  const markAsRead = (id) => {
+  const markAsRead = async (id) => {
     setNotifications((prev) =>
       prev.map((item) => (item.id === id ? { ...item, isRead: true } : item))
     );
+    try {
+      await fetch(`/api/notifications/${encodeURIComponent(id)}/read`, { method: "PUT" });
+    } catch {
+      // ignore
+    }
   };
 
-  const markAllAsRead = () => {
+  const markAllAsRead = async () => {
+    const unreadIds = notifications.filter((n) => !n.isRead).map((n) => n.id);
     setNotifications((prev) => prev.map((item) => ({ ...item, isRead: true })));
+    try {
+      await Promise.all(
+        unreadIds.map((id) => fetch(`/api/notifications/${encodeURIComponent(id)}/read`, { method: "PUT" }))
+      );
+    } catch {
+      // ignore
+    }
   };
 
   const removeNotification = (id) => {
     setNotifications((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const clearAll = () => {
+  const clearAll = async () => {
     setNotifications([]);
+    try {
+      const user = getActiveUser();
+      await fetch("/api/notifications/clear", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: user?.email || null }),
+      });
+    } catch {
+      // ignore
+    }
   };
 
   const unreadCount = notifications.filter((item) => !item.isRead).length;
@@ -156,6 +194,7 @@ export const NotificationProvider = ({ children }) => {
       value={{
         notifications,
         unreadCount,
+        refreshNotifications,
         addNotification,
         markAsRead,
         markAllAsRead,

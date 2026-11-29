@@ -3,10 +3,93 @@ import { Link } from "react-router-dom";
 import { useNotifications } from "../context/NotificationContext";
 
 export default function NotificationCenter() {
-  const { notifications, unreadCount, markAsRead, markAllAsRead, removeNotification, clearAll } = useNotifications();
+  const { notifications, unreadCount, refreshNotifications, markAsRead, markAllAsRead, removeNotification, clearAll } = useNotifications();
   const [isOpen, setIsOpen] = useState(false);
   const [activeFilter, setActiveFilter] = useState("all"); // "all" | "task" | "escrow"
   const panelRef = useRef(null);
+
+  const activeUser = (() => {
+    try {
+      const raw = localStorage.getItem("onevoo_user");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const suggestedActions = (() => {
+    if (!activeUser) {
+      return [
+        {
+          id: "sug-auth",
+          badge: "GET STARTED",
+          title: "Sign in or create your Onevoo account",
+          description: "Unlock creator verification, milestone escrow deals, and real-time activity alerts.",
+          to: "/auth",
+          cta: "Sign in / Join",
+        },
+        {
+          id: "sug-discover",
+          badge: "EXPLORE",
+          title: "Watch approved 9:16 creator reels",
+          description: "Browse verified short-form video portfolios across India.",
+          to: "/discover",
+          cta: "Open Discover",
+        },
+      ];
+    }
+
+    const role = (activeUser.role || "creator").toLowerCase();
+    if (role === "brand" || role === "agency" || role === "enterprise") {
+      return [
+        {
+          id: "sug-creators",
+          badge: "STEP 1",
+          title: "Shortlist verified Indian creators",
+          description: "Filter vetted talent by city, niche, and safe-zone quality.",
+          to: "/creators",
+          cta: "Browse Creators",
+        },
+        {
+          id: "sug-escrow",
+          badge: "STEP 2",
+          title: "Initialize an escrow-protected campaign",
+          description: "Lock campaign milestones before shoot day for guaranteed delivery.",
+          to: "/brands",
+          cta: "Start Campaign",
+        },
+      ];
+    }
+
+    const list = [];
+    if (activeUser.verification_status !== "VERIFIED" && activeUser.kyc_state !== "VERIFIED") {
+      list.push({
+        id: "sug-kyc",
+        badge: "ACTION REQUIRED",
+        title: "Complete KYC & Digital E-Sign",
+        description: "Verify your PAN/bank details in Command Center to unlock escrow payouts.",
+        to: "/dashboard",
+        cta: "Verify KYC",
+      });
+    }
+    list.push({
+      id: "sug-reel",
+      badge: "NEXT STEP",
+      title: "Upload your 9:16 commercial reel",
+      description: "Submit a short-form reel for safe-zone review and public Discover listing.",
+      to: "/dashboard",
+      cta: "Upload Reel",
+    });
+    list.push({
+      id: "sug-studio",
+      badge: "CREATIVE OS",
+      title: "Build a digital call sheet & shoot budget",
+      description: "Scope crew, equipment, and deliverables before locking your next brand brief.",
+      to: "/studio",
+      cta: "Open Studio",
+    });
+    return list;
+  })();
 
   // Close panel on outside click
   useEffect(() => {
@@ -22,7 +105,7 @@ export default function NotificationCenter() {
   }, [isOpen]);
 
   const filteredNotifications = notifications.filter((item) => {
-    if (activeFilter === "task") return item.type === "task" || item.type === "submission";
+    if (activeFilter === "task") return item.type === "task" || item.type === "submission" || item.type === "reel_status" || item.type === "kyc_submission";
     if (activeFilter === "escrow") return item.type === "escrow";
     return true;
   });
@@ -34,9 +117,10 @@ export default function NotificationCenter() {
         type="button"
         className="notification-bell-btn"
         onClick={() => {
-          setIsOpen(!isOpen);
-          if (!isOpen && unreadCount > 0) {
-            // mark viewed
+          const next = !isOpen;
+          setIsOpen(next);
+          if (next) {
+            refreshNotifications();
           }
         }}
         aria-label="Notification & Task Activity Center"
@@ -249,11 +333,32 @@ export default function NotificationCenter() {
                       </div>
                     </div>
 
-                    <h4 style={{ margin: "2px 0 4px", fontSize: "13px", fontWeight: 700, color: "#ffffff", lineHeight: 1.35 }}>
+                    <h4
+                      style={{
+                        margin: "2px 0 4px",
+                        fontSize: "13px",
+                        fontWeight: 700,
+                        color: "#ffffff",
+                        lineHeight: 1.35,
+                        whiteSpace: "normal",
+                        overflowWrap: "anywhere",
+                        wordBreak: "break-word",
+                      }}
+                    >
                       {item.title}
                     </h4>
 
-                    <p style={{ margin: 0, fontSize: "11.5px", color: "#94a3b8", lineHeight: 1.45, wordBreak: "break-word" }}>
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: "11.5px",
+                        color: "#94a3b8",
+                        lineHeight: 1.45,
+                        whiteSpace: "normal",
+                        overflowWrap: "anywhere",
+                        wordBreak: "break-word",
+                      }}
+                    >
                       {item.message}
                     </p>
 
@@ -278,11 +383,74 @@ export default function NotificationCenter() {
                 );
               })
             ) : (
-              <div style={{ textAlign: "center", padding: "36px 16px", color: "var(--text-muted)" }}>
-                <div style={{ fontSize: "28px", marginBottom: "6px" }}>🔔</div>
-                <p className="mono" style={{ fontSize: "11px", margin: 0 }}>
-                  No active tasks or notifications queued.
+              <div style={{ textAlign: "center", padding: "18px 12px 10px", color: "var(--text-muted)" }}>
+                <div style={{ fontSize: "24px", marginBottom: "6px" }}>🔔</div>
+                <p className="mono" style={{ fontSize: "11px", margin: "0 0 4px", whiteSpace: "normal" }}>
+                  No real-time events yet.
                 </p>
+                <p style={{ fontSize: "11.5px", margin: 0, color: "var(--text-muted)", whiteSpace: "normal", lineHeight: 1.4 }}>
+                  Live alerts appear here automatically as you submit KYC, upload reels, or lock escrow.
+                </p>
+              </div>
+            )}
+
+            {/* Actionable Next Steps / Suggestions */}
+            {suggestedActions.length > 0 && (
+              <div style={{ marginTop: "6px", paddingTop: "10px", borderTop: "1px dashed rgba(148, 163, 184, 0.25)" }}>
+                <div
+                  className="mono"
+                  style={{
+                    fontSize: "10px",
+                    fontWeight: 800,
+                    color: "var(--accent-green)",
+                    letterSpacing: "0.08em",
+                    marginBottom: "8px",
+                  }}
+                >
+                  SUGGESTED NEXT STEPS
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                  {suggestedActions.map((sug) => (
+                    <Link
+                      key={sug.id}
+                      to={sug.to}
+                      onClick={() => setIsOpen(false)}
+                      className="notification-item"
+                      style={{
+                        display: "block",
+                        padding: "10px 12px",
+                        borderRadius: "10px",
+                        background: "rgba(16, 185, 129, 0.06)",
+                        border: "1px solid rgba(16, 185, 129, 0.22)",
+                        textDecoration: "none",
+                        whiteSpace: "normal",
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
+                        <span
+                          className="mono"
+                          style={{
+                            fontSize: "9px",
+                            fontWeight: 800,
+                            color: "var(--accent-green)",
+                            letterSpacing: "0.05em",
+                          }}
+                        >
+                          {sug.badge}
+                        </span>
+                        <span className="mono" style={{ fontSize: "10px", color: "var(--accent-gold)", fontWeight: 700 }}>
+                          {sug.cta} →
+                        </span>
+                      </div>
+                      <h4 style={{ margin: "0 0 2px", fontSize: "12.5px", fontWeight: 700, lineHeight: 1.35, whiteSpace: "normal" }}>
+                        {sug.title}
+                      </h4>
+                      <p style={{ margin: 0, fontSize: "11px", lineHeight: 1.4, whiteSpace: "normal" }}>
+                        {sug.description}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
               </div>
             )}
           </div>
