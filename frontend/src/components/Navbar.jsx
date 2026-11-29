@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
-import { SignedIn, UserButton } from "@clerk/clerk-react";
+import { Show, UserButton } from "@clerk/react";
 import { isClerkConfigured } from "../context/ClerkProviderWrapper";
 import Logo from "./Logo";
 import UserAvatar from "./UserAvatar";
@@ -176,9 +176,9 @@ export default function Navbar() {
               </div>
 
               {isClerkConfigured && (
-                <SignedIn>
-                  <UserButton afterSignOutUrl="/" />
-                </SignedIn>
+                <Show when="signed-in">
+                  <UserButton />
+                </Show>
               )}
 
               <button

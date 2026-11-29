@@ -1,25 +1,30 @@
 import React, { useState } from "react";
-import { useClerk } from "@clerk/clerk-react";
+import { useClerk } from "@clerk/react";
 import { isClerkConfigured } from "../context/ClerkProviderWrapper";
 
 /* =========================================================
- * GoogleOAuthButton — High-conversion Google OAuth Sign-In
+ * GoogleOAuthButton — High-conversion Google OAuth Sign-In / Sign-Up
  * Triggers Clerk Google OAuth + Gmail verification
  * ========================================================= */
 
-function ClerkGoogleOAuthButton({ text }) {
+function ClerkGoogleOAuthButton({ text, mode = "signin" }) {
   const clerk = useClerk();
 
   const handleClick = (e) => {
     e.preventDefault();
-    clerk.openSignIn({
+    const modalOptions = {
       appearance: {
         variables: {
           colorPrimary: "#A7F36B",
           colorBackground: "#16181d",
         },
       },
-    });
+    };
+    if (mode === "signup") {
+      clerk.openSignUp(modalOptions);
+    } else {
+      clerk.openSignIn(modalOptions);
+    }
   };
 
   return (
@@ -54,11 +59,11 @@ function ClerkGoogleOAuthButton({ text }) {
   );
 }
 
-export default function GoogleOAuthButton({ text = "Continue with Google" }) {
+export default function GoogleOAuthButton({ text = "Continue with Google", mode = "signin" }) {
   const [showHelper, setShowHelper] = useState(false);
 
   if (isClerkConfigured) {
-    return <ClerkGoogleOAuthButton text={text} />;
+    return <ClerkGoogleOAuthButton text={text} mode={mode} />;
   }
 
   const handleClick = (e) => {

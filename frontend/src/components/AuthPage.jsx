@@ -446,7 +446,10 @@ export default function AuthPage() {
               {/* Clerk Google OAuth / Gmail Verification */}
               {mode !== "admin" && (
                 <div style={{ marginBottom: "22px" }}>
-                  <GoogleOAuthButton text={mode === "signup" ? "Sign up with Google" : "Continue with Google"} />
+                  <GoogleOAuthButton
+                    text={mode === "signup" ? "Sign up with Google" : "Continue with Google"}
+                    mode={mode === "signup" ? "signup" : "signin"}
+                  />
                   <div
                     style={{
                       display: "flex",

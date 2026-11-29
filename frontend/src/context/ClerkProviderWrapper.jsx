@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
-import { ClerkProvider, useUser, useClerk, useAuth as useClerkAuth } from "@clerk/clerk-react";
-import { dark } from "@clerk/themes";
+import { ClerkProvider, useUser, useClerk, useAuth as useClerkAuth } from "@clerk/react";
+import { dark } from "@clerk/ui/themes";
 import { useAuth } from "./AuthContext";
 
 /* =========================================================
