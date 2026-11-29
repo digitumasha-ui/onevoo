@@ -12,6 +12,7 @@ const __dirname = path.dirname(__filename);
 // Load .env from root or local directory
 const envCandidates = [
   path.resolve(process.cwd(), '.env'),
+  path.resolve(__dirname, '../../../.env'),
   path.resolve(__dirname, '../../.env'),
   path.resolve(__dirname, '../.env')
 ];
