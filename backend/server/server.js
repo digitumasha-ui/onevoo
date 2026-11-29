@@ -324,6 +324,57 @@ function findFallbackUser(identifier) {
   return null;
 }
 
+const NEON_AUTH_BASE_URL =
+  process.env.NEON_AUTH_BASE_URL ||
+  'https://ep-nameless-cloud-bi6n72lt.neonauth.c-5.ap-southeast-1.aws.neon.tech/neondb/auth';
+
+/**
+ * Persist registered & updated user details into Neon Auth (Better Auth API + neon_auth."user" table).
+ */
+async function syncUserToNeonAuth({ email, fullName, avatarUrl, role = 'creator', emailVerified = false, password = null }) {
+  if (!isRealDbConfigured || !email) return null;
+  const cleanEmail = email.toLowerCase().trim();
+  const cleanName = (fullName || cleanEmail.split('@')[0] || 'Creator').trim();
+
+  if (password && NEON_AUTH_BASE_URL) {
+    try {
+      await fetch(`${NEON_AUTH_BASE_URL}/sign-up/email`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Origin': 'https://www.onevoo.in',
+        },
+        body: JSON.stringify({
+          email: cleanEmail,
+          password,
+          name: cleanName,
+          image: avatarUrl || undefined,
+        }),
+      });
+    } catch (authApiErr) {
+      console.warn('[Neon Auth API] sign-up/email notice:', authApiErr.message);
+    }
+  }
+
+  try {
+    const rows = await sql`
+      INSERT INTO neon_auth."user" (name, email, "emailVerified", image, role, "createdAt", "updatedAt")
+      VALUES (${cleanName}, ${cleanEmail}, ${Boolean(emailVerified)}, ${avatarUrl || null}, ${role}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      ON CONFLICT (email) DO UPDATE SET
+        name = COALESCE(EXCLUDED.name, neon_auth."user".name),
+        image = COALESCE(EXCLUDED.image, neon_auth."user".image),
+        role = COALESCE(EXCLUDED.role, neon_auth."user".role),
+        "emailVerified" = (neon_auth."user"."emailVerified" OR EXCLUDED."emailVerified"),
+        "updatedAt" = CURRENT_TIMESTAMP
+      RETURNING id, name, email, "emailVerified", image, role;
+    `;
+    return rows[0] || null;
+  } catch (err) {
+    console.warn('[Neon Auth] neon_auth.user upsert notice:', err.message);
+    return null;
+  }
+}
+
 // 2. Sign Up Endpoint
 app.post('/api/auth/signup', async (req, res) => {
   try {
@@ -384,6 +435,16 @@ app.post('/api/auth/signup', async (req, res) => {
 
       // Keep fallback sync
       FALLBACK_USERS.set(cleanEmail, { user, profile: { ...profile, password_hash: passwordHash } });
+
+      // Persist user & credentials in Neon Auth (neon_auth."user" + Better Auth)
+      await syncUserToNeonAuth({
+        email: cleanEmail,
+        fullName: fullName.trim(),
+        avatarUrl: finalAvatar,
+        role: user.role,
+        emailVerified: false,
+        password,
+      });
 
       // Dispatch branded Welcome Email asynchronously
       sendWelcomeEmail({ to: cleanEmail, name: fullName.trim() }).catch((err) =>
@@ -530,6 +591,14 @@ app.post('/api/auth/clerk-sync', async (req, res) => {
           { expiresIn: '30d' }
         );
 
+        await syncUserToNeonAuth({
+          email: cleanEmail,
+          fullName: user.full_name || finalName,
+          avatarUrl: user.avatar_url || finalAvatar,
+          role: user.role,
+          emailVerified: true,
+        });
+
         return res.status(200).json({
           message: 'Signed in successfully via Clerk Google OAuth!',
           token,
@@ -560,6 +629,14 @@ app.post('/api/auth/clerk-sync', async (req, res) => {
         JWT_SECRET,
         { expiresIn: '30d' }
       );
+
+      await syncUserToNeonAuth({
+        email: cleanEmail,
+        fullName: finalName,
+        avatarUrl: finalAvatar,
+        role: newUser.role,
+        emailVerified: true,
+      });
 
       // Dispatch welcome email to new Google/Clerk authenticated user
       sendWelcomeEmail({ to: cleanEmail, name: finalName }).catch((err) =>
@@ -1135,10 +1212,20 @@ app.put('/api/auth/profile', authenticateToken, async (req, res) => {
       `;
 
       if (updated.length > 0) {
+        const currentUser = users[0] || null;
+        if (currentUser?.email) {
+          await syncUserToNeonAuth({
+            email: currentUser.email,
+            fullName: currentUser.full_name,
+            avatarUrl: targetAvatar || currentUser.avatar_url,
+            role: currentUser.role,
+            emailVerified: true,
+          });
+        }
         return res.json({
           success: true,
           profile: updated[0],
-          user: users[0] || null
+          user: currentUser
         });
       }
     } catch (dbErr) {
