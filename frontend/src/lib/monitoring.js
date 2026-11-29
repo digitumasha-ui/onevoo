@@ -10,6 +10,26 @@ import * as Sentry from "@sentry/react";
  */
 
 let isSentryReady = false;
+let isGrafanaVitalsReady = false;
+
+function sendVitalsMetric(type, value = 1) {
+  try {
+    const payload = JSON.stringify({ type, value });
+    if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+      const blob = new Blob([payload], { type: "application/json" });
+      navigator.sendBeacon("/api/monitoring/vitals", blob);
+    } else if (typeof fetch !== "undefined") {
+      fetch("/api/monitoring/vitals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+        keepalive: true,
+      }).catch(() => {});
+    }
+  } catch {
+    // ignore telemetry errors
+  }
+}
 
 export function initFrontendMonitoring() {
   const dsn = import.meta.env.VITE_SENTRY_DSN;
@@ -26,6 +46,36 @@ export function initFrontendMonitoring() {
       console.log("[Monitoring] Frontend Sentry initialized.");
     } catch (err) {
       console.warn("[Monitoring] Sentry frontend init failed:", err.message);
+    }
+  }
+
+  if (typeof window !== "undefined" && !isGrafanaVitalsReady) {
+    isGrafanaVitalsReady = true;
+    sendVitalsMetric("pageview", 1);
+
+    window.addEventListener("error", () => sendVitalsMetric("error", 1));
+    window.addEventListener("unhandledrejection", () => sendVitalsMetric("error", 1));
+
+    if ("PerformanceObserver" in window) {
+      try {
+        const lcpObserver = new PerformanceObserver((list) => {
+          const entries = list.getEntries();
+          const last = entries[entries.length - 1];
+          if (last?.startTime) sendVitalsMetric("lcp", Math.round(last.startTime));
+        });
+        lcpObserver.observe({ type: "largest-contentful-paint", buffered: true });
+
+        let clsValue = 0;
+        const clsObserver = new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            if (!entry.hadRecentInput) clsValue += entry.value;
+          }
+          sendVitalsMetric("cls", Number(clsValue.toFixed(4)));
+        });
+        clsObserver.observe({ type: "layout-shift", buffered: true });
+      } catch {
+        // Unsupported PerformanceObserver entry types
+      }
     }
   }
 }

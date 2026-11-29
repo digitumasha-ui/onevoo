@@ -22,7 +22,25 @@ const METRICS = {
   statusCounts: new Map(),   // status -> count
   responseTimes: [],         // sliding window of last 100 response times (ms)
   startTime: Date.now(),
+  webVitals: {
+    lcpMs: 0,
+    cls: 0,
+    pageViews: 0,
+    frontendErrors: 0,
+  },
 };
+
+export function recordClientTelemetry({ type, value = 0 }) {
+  if (type === 'lcp' && Number.isFinite(Number(value))) {
+    METRICS.webVitals.lcpMs = Math.round(Number(value));
+  } else if (type === 'cls' && Number.isFinite(Number(value))) {
+    METRICS.webVitals.cls = Number(Number(value).toFixed(4));
+  } else if (type === 'pageview') {
+    METRICS.webVitals.pageViews++;
+  } else if (type === 'error') {
+    METRICS.webVitals.frontendErrors++;
+  }
+}
 
 let sentryInitialized = false;
 
@@ -120,13 +138,16 @@ export function requestMonitoringMiddleware(req, res, next) {
 /**
  * Format metrics in Prometheus text format (standard for Grafana scraping)
  */
-export function getPrometheusMetrics() {
+export function getPrometheusMetrics({ dbConnected = false } = {}) {
   const mem = process.memoryUsage();
   const uptimeSeconds = (Date.now() - METRICS.startTime) / 1000;
   const avgResponseTime =
     METRICS.responseTimes.length > 0
       ? (METRICS.responseTimes.reduce((a, b) => a + b, 0) / METRICS.responseTimes.length).toFixed(2)
       : 0;
+  const sortedTimes = [...METRICS.responseTimes].sort((a, b) => a - b);
+  const p95Index = sortedTimes.length > 0 ? Math.min(sortedTimes.length - 1, Math.floor(sortedTimes.length * 0.95)) : 0;
+  const p95ResponseTime = sortedTimes.length > 0 ? sortedTimes[p95Index].toFixed(2) : 0;
 
   let lines = [
     '# HELP onevoo_http_requests_total Total HTTP requests received',
@@ -149,6 +170,30 @@ export function getPrometheusMetrics() {
     '# TYPE onevoo_http_avg_response_time_ms gauge',
     `onevoo_http_avg_response_time_ms ${avgResponseTime}`,
     '',
+    '# HELP onevoo_http_p95_response_time_ms P95 response time in milliseconds over last 100 requests',
+    '# TYPE onevoo_http_p95_response_time_ms gauge',
+    `onevoo_http_p95_response_time_ms ${p95ResponseTime}`,
+    '',
+    '# HELP onevoo_db_connected Neon PostgreSQL connection status (1=connected, 0=fallback)',
+    '# TYPE onevoo_db_connected gauge',
+    `onevoo_db_connected ${dbConnected ? 1 : 0}`,
+    '',
+    '# HELP onevoo_web_vital_lcp_ms Latest Largest Contentful Paint (ms) from browser clients',
+    '# TYPE onevoo_web_vital_lcp_ms gauge',
+    `onevoo_web_vital_lcp_ms ${METRICS.webVitals.lcpMs}`,
+    '',
+    '# HELP onevoo_web_vital_cls Latest Cumulative Layout Shift score from browser clients',
+    '# TYPE onevoo_web_vital_cls gauge',
+    `onevoo_web_vital_cls ${METRICS.webVitals.cls}`,
+    '',
+    '# HELP onevoo_frontend_pageviews_total Total SPA pageviews reported',
+    '# TYPE onevoo_frontend_pageviews_total counter',
+    `onevoo_frontend_pageviews_total ${METRICS.webVitals.pageViews}`,
+    '',
+    '# HELP onevoo_frontend_errors_total Total unhandled browser errors reported',
+    '# TYPE onevoo_frontend_errors_total counter',
+    `onevoo_frontend_errors_total ${METRICS.webVitals.frontendErrors}`,
+    '',
     '# HELP onevoo_process_uptime_seconds Total uptime in seconds',
     '# TYPE onevoo_process_uptime_seconds counter',
     `onevoo_process_uptime_seconds ${uptimeSeconds.toFixed(1)}`,
@@ -162,6 +207,19 @@ export function getPrometheusMetrics() {
     `onevoo_memory_rss_bytes ${mem.rss}`,
     '',
   ];
+
+  if (METRICS.endpointCounts.size > 0) {
+    lines.push('# HELP onevoo_http_requests_by_route_total HTTP requests partitioned by route');
+    lines.push('# TYPE onevoo_http_requests_by_route_total counter');
+    const topRoutes = [...METRICS.endpointCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 20);
+    for (const [route, count] of topRoutes) {
+      const safeRoute = String(route).replace(/"/g, '');
+      lines.push(`onevoo_http_requests_by_route_total{route="${safeRoute}"} ${count}`);
+    }
+    lines.push('');
+  }
 
   return lines.join('\n');
 }

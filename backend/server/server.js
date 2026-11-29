@@ -38,6 +38,7 @@ import {
   requestMonitoringMiddleware,
   getPrometheusMetrics,
   getHealthStatus,
+  recordClientTelemetry,
   captureException
 } from './monitoring.js';
 
@@ -1167,11 +1168,24 @@ app.post('/api/storage/r2-upload', authenticateToken, upload.single('file'), asy
 // 4.8 Prometheus / Grafana Metrics Scrape Endpoint
 app.get('/api/metrics', (_req, res) => {
   try {
-    const metricsText = getPrometheusMetrics();
+    const metricsText = getPrometheusMetrics({ dbConnected: isRealDbConfigured });
     res.set('Content-Type', 'text/plain; version=0.0.4');
     res.send(metricsText);
   } catch (err) {
     res.status(500).send(`# Error generating Prometheus metrics: ${err.message}`);
+  }
+});
+
+// 4.9 Frontend Web Vitals & Error Telemetry Ingestion for Grafana
+app.post('/api/monitoring/vitals', (req, res) => {
+  try {
+    const { type, value } = req.body || {};
+    if (type) {
+      recordClientTelemetry({ type, value });
+    }
+    res.status(204).end();
+  } catch {
+    res.status(204).end();
   }
 });
 

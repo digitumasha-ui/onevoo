@@ -1,0 +1,113 @@
+{
+  "title": "Onevoo Website & API Monitoring",
+  "uid": "onevoo-website-monitoring",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Total HTTP Requests",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "onevoo_http_requests_total", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Neon Postgres Connected",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "onevoo_db_connected", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "1": { "text": "LIVE", "color": "green" }, "0": { "text": "FALLBACK", "color": "orange" } } }
+          ]
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Avg API Latency (ms)",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "onevoo_http_avg_response_time_ms", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "ms" } }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "P95 API Latency (ms)",
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "onevoo_http_p95_response_time_ms", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "ms" } }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Web LCP (ms)",
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "onevoo_web_vital_lcp_ms", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "ms" } }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Web CLS Score",
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "onevoo_web_vital_cls", "refId": "A" }]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "HTTP Traffic & Errors",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "rate(onevoo_http_requests_success[1m])", "legendFormat": "2xx/3xx req/s", "refId": "A" },
+        { "expr": "rate(onevoo_http_client_errors_total[1m])", "legendFormat": "4xx req/s", "refId": "B" },
+        { "expr": "rate(onevoo_http_server_errors_total[1m])", "legendFormat": "5xx req/s", "refId": "C" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "API Response Time (Avg vs P95)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "onevoo_http_avg_response_time_ms", "legendFormat": "Avg (ms)", "refId": "A" },
+        { "expr": "onevoo_http_p95_response_time_ms", "legendFormat": "P95 (ms)", "refId": "B" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ms" } }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Node.js Memory Usage (MB)",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "onevoo_memory_heap_used_bytes / 1024 / 1024", "legendFormat": "Heap Used (MB)", "refId": "A" },
+        { "expr": "onevoo_memory_rss_bytes / 1024 / 1024", "legendFormat": "RSS (MB)", "refId": "B" }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "bargauge",
+      "title": "Top API Routes",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "topk(10, onevoo_http_requests_by_route_total)", "legendFormat": "{{route}}", "refId": "A" }
+      ]
+    }
+  ]
+}
