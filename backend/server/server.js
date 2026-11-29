@@ -288,6 +288,159 @@ app.post('/api/auth/signup', async (req, res) => {
   }
 });
 
+// 2.1 Clerk OAuth / Gmail Sync & User Creation Endpoint
+app.post('/api/auth/clerk-sync', async (req, res) => {
+  try {
+    const { email, fullName, avatarUrl, clerkId, city = 'Mumbai', role = 'creator' } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ error: 'Email address is required for Clerk synchronization' });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const finalName = fullName?.trim() || cleanEmail.split('@')[0] || 'Creator';
+    const handle = `@${finalName.toLowerCase().replace(/[^a-z0-9]/g, '.')}`;
+    const finalAvatar = avatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${cleanEmail}&backgroundColor=b6e3f4,c0aede,d1d4f9`;
+
+    try {
+      // 1. Check if user already exists in Neon DB
+      const existingUsers = await sql`
+        SELECT id, email, full_name, role, verification_status, avatar_url, city, created_at
+        FROM users
+        WHERE email = ${cleanEmail}
+        LIMIT 1;
+      `;
+
+      if (existingUsers.length > 0) {
+        const user = existingUsers[0];
+
+        // Ensure profile exists
+        const profiles = await sql`
+          SELECT * FROM profiles WHERE id = ${user.id} OR email = ${cleanEmail} LIMIT 1;
+        `;
+
+        let profile = profiles[0];
+        if (!profile) {
+          const newProfiles = await sql`
+            INSERT INTO profiles (id, email, full_name, handle, niche, city, verification_status, avatar_url)
+            VALUES (${user.id}, ${user.email}, ${user.full_name}, ${handle}, 'Lifestyle & Video Creator', ${city}, 'approved', ${user.avatar_url || finalAvatar})
+            RETURNING *;
+          `;
+          profile = newProfiles[0];
+        }
+
+        const token = jwt.sign(
+          { userId: user.id, email: user.email, role: user.role, clerkId },
+          JWT_SECRET,
+          { expiresIn: '30d' }
+        );
+
+        return res.status(200).json({
+          message: 'Signed in successfully via Clerk Google OAuth!',
+          token,
+          user,
+          profile,
+          isNewUser: false
+        });
+      }
+
+      // 2. New User Creation via Clerk (OAuth Gmail-wise creation)
+      const randomPasswordHash = await bcrypt.hash(`clerk_oauth_${clerkId || Date.now()}`, 10);
+      const newUsers = await sql`
+        INSERT INTO users (email, password_hash, full_name, role, verification_status, city, avatar_url)
+        VALUES (${cleanEmail}, ${randomPasswordHash}, ${finalName}, ${role}, 'approved', ${city}, ${finalAvatar})
+        RETURNING id, email, full_name, role, verification_status, avatar_url, city, created_at;
+      `;
+
+      const newUser = newUsers[0];
+      const newProfiles = await sql`
+        INSERT INTO profiles (id, email, full_name, handle, niche, city, verification_status, avatar_url)
+        VALUES (${newUser.id}, ${newUser.email}, ${newUser.full_name}, ${handle}, 'Lifestyle & Video Creator', ${city}, 'approved', ${finalAvatar})
+        RETURNING *;
+      `;
+
+      const newProfile = newProfiles[0];
+      const token = jwt.sign(
+        { userId: newUser.id, email: newUser.email, role: newUser.role, clerkId },
+        JWT_SECRET,
+        { expiresIn: '30d' }
+      );
+
+      return res.status(201).json({
+        message: 'Account created and verified successfully via Clerk Google OAuth!',
+        token,
+        user: newUser,
+        profile: newProfile,
+        isNewUser: true
+      });
+    } catch (dbErr) {
+      console.warn('Neon DB unavailable for Clerk sync, operating in memory:', dbErr.message);
+
+      // In-Memory Fallback
+      if (FALLBACK_USERS.has(cleanEmail)) {
+        const existing = FALLBACK_USERS.get(cleanEmail);
+        const token = jwt.sign(
+          { userId: existing.user.id, email: existing.user.email, role: existing.user.role, clerkId },
+          JWT_SECRET,
+          { expiresIn: '30d' }
+        );
+        const { password_hash, ...safeUser } = existing.user;
+        return res.status(200).json({
+          message: 'Signed in successfully via Clerk!',
+          token,
+          user: safeUser,
+          profile: existing.profile,
+          isNewUser: false
+        });
+      }
+
+      const fallbackUser = {
+        id: 'clerk-' + Date.now() + '-' + Math.random().toString(36).substr(2, 6),
+        email: cleanEmail,
+        full_name: finalName,
+        role: role,
+        verification_status: 'approved',
+        city: city,
+        avatar_url: finalAvatar,
+        created_at: new Date().toISOString()
+      };
+
+      const fallbackProfile = {
+        id: fallbackUser.id,
+        email: cleanEmail,
+        full_name: finalName,
+        handle: handle,
+        niche: 'Lifestyle & Video Creator',
+        city: city,
+        verification_status: 'approved',
+        avatar_url: finalAvatar,
+        followers_count: 5000,
+        engagement_rate: 4.8,
+        created_at: fallbackUser.created_at
+      };
+
+      FALLBACK_USERS.set(cleanEmail, { user: fallbackUser, profile: fallbackProfile });
+
+      const token = jwt.sign(
+        { userId: fallbackUser.id, email: fallbackUser.email, role: fallbackUser.role, clerkId },
+        JWT_SECRET,
+        { expiresIn: '30d' }
+      );
+
+      return res.status(201).json({
+        message: 'Account created via Clerk Google OAuth in resilient mode!',
+        token,
+        user: fallbackUser,
+        profile: fallbackProfile,
+        isNewUser: true
+      });
+    }
+  } catch (err) {
+    console.error('Clerk sync error:', err);
+    res.status(500).json({ error: err.message || 'Error synchronizing Clerk user' });
+  }
+});
+
 // 3. Sign In Endpoint
 app.post('/api/auth/signin', async (req, res) => {
   try {

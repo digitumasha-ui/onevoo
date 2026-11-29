@@ -72,6 +72,14 @@ export const AuthProvider = ({ children }) => {
     return data;
   };
 
+  // Sync Clerk OAuth / Gmail User
+  const syncClerkUser = async ({ email, fullName, avatarUrl, clerkId, city, role }) => {
+    const data = await neonAuth.syncClerkUser({ email, fullName, avatarUrl, clerkId, city, role });
+    setUser(data.user);
+    setProfile(data.profile);
+    return data;
+  };
+
   // Dedicated Admin Portal Sign In
   const adminLogin = async (adminId, password) => {
     const data = await neonAuth.adminSignIn({ adminId, password });
@@ -136,6 +144,7 @@ export const AuthProvider = ({ children }) => {
         login,
         adminLogin,
         signup,
+        syncClerkUser,
         logout,
         updateProfile,
         resetPassword,

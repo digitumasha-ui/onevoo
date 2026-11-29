@@ -48,6 +48,7 @@ const DashboardShell = lazy(() => import('./components/layout/DashboardShell'));
 import { ThemeProvider } from './context/ThemeContext';
 import { ComingSoonProvider } from './context/ComingSoonContext';
 import { AuthProvider } from './context/AuthContext';
+import ClerkProviderWrapper from './context/ClerkProviderWrapper';
 import { NotificationProvider } from './context/NotificationContext';
 
 function RouteAnalyticsTracker() {
@@ -102,9 +103,10 @@ function App() {
     <ErrorBoundary>
       <ThemeProvider>
         <AuthProvider>
-          <NotificationProvider>
-            <ComingSoonProvider>
-              <Router>
+          <ClerkProviderWrapper>
+            <NotificationProvider>
+              <ComingSoonProvider>
+                <Router>
                 <a href="#main-content" className="skip-to-main">Skip to main content</a>
                 <ScrollToTop />
                 <RouteAnalyticsTracker />
@@ -169,8 +171,9 @@ function App() {
               </Router>
             </ComingSoonProvider>
           </NotificationProvider>
-        </AuthProvider>
-      </ThemeProvider>
+        </ClerkProviderWrapper>
+      </AuthProvider>
+    </ThemeProvider>
     </ErrorBoundary>
   );
 }

@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { CUTE_AVATARS } from "../utils/avatarHelper";
 import Logo from "./Logo";
 import SecurePasswordField from "./SecurePasswordField";
+import GoogleOAuthButton from "./GoogleOAuthButton";
 import "./AuthPage.css";
 
 export default function AuthPage() {
@@ -441,6 +442,35 @@ export default function AuthPage() {
           ) : (
             /* SIGN IN / SIGN UP / ADMIN FORM */
             <form onSubmit={submit} className="auth-form">
+
+              {/* Clerk Google OAuth / Gmail Verification */}
+              {mode !== "admin" && (
+                <div style={{ marginBottom: "22px" }}>
+                  <GoogleOAuthButton text={mode === "signup" ? "Sign up with Google" : "Continue with Google"} />
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      margin: "20px 0 10px",
+                      gap: "12px",
+                    }}
+                  >
+                    <div style={{ flex: 1, height: "1px", background: "var(--line)" }} />
+                    <span
+                      style={{
+                        fontSize: "11px",
+                        color: "var(--mute)",
+                        fontFamily: "var(--font-mono)",
+                        textTransform: "uppercase",
+                        letterSpacing: "0.1em",
+                      }}
+                    >
+                      or continue with email
+                    </span>
+                    <div style={{ flex: 1, height: "1px", background: "var(--line)" }} />
+                  </div>
+                </div>
+              )}
               
               {mode === "signup" && (
                 <>

@@ -223,6 +223,20 @@ export const neonAuth = {
     }
   },
 
+  // 0. Clerk OAuth / Gmail Sync
+  async syncClerkUser({ email, fullName, avatarUrl, clerkId, city, role }) {
+    const data = await this.request("/api/auth/clerk-sync", {
+      method: "POST",
+      body: JSON.stringify({ email, fullName, avatarUrl, clerkId, city, role }),
+    });
+
+    if (data.token) {
+      this.setToken(data.token);
+    }
+
+    return data;
+  },
+
   // 1. Sign In
   async signIn({ email, password }) {
     const data = await this.request("/api/auth/signin", {
