@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
+import { SignedIn, UserButton } from "@clerk/clerk-react";
+import { isClerkConfigured } from "../context/ClerkProviderWrapper";
 import Logo from "./Logo";
 import UserAvatar from "./UserAvatar";
 import AvatarPickerModal from "./AvatarPickerModal";
@@ -172,6 +174,12 @@ export default function Navbar() {
                 </span>
                 <span className="pulse-emerald-ring user-chip-pulse" style={{ width: "6px", height: "6px" }} title="Neon Postgres Authenticated" />
               </div>
+
+              {isClerkConfigured && (
+                <SignedIn>
+                  <UserButton afterSignOutUrl="/" />
+                </SignedIn>
+              )}
 
               <button
                 type="button"
