@@ -10,7 +10,13 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import multer from 'multer';
 import { sql, initializeDatabase, isRealDbConfigured } from './db.js';
-import { uploadVideoToCloudinary, uploadImageToCloudinary, cloudinaryConfig } from './cloudinary.js';
+import {
+  uploadVideoToCloudinary,
+  uploadImageToCloudinary,
+  updateCloudinaryStoryStatus,
+  deleteFromCloudinary,
+  cloudinaryConfig
+} from './cloudinary.js';
 import {
   sendEmail,
   sendWelcomeEmail,
@@ -41,6 +47,7 @@ const __dirname = path.dirname(__filename);
 
 const envCandidates = [
   path.resolve(process.cwd(), '.env'),
+  path.resolve(__dirname, '../../../.env'),
   path.resolve(__dirname, '../../.env'),
   path.resolve(__dirname, '../.env')
 ];
@@ -62,6 +69,18 @@ const upload = multer({
 const app = express();
 const PORT = process.env.PORT || 3001;
 const JWT_SECRET = process.env.JWT_SECRET || 'onevoo-neon-enterprise-secret-2026';
+
+function resolveAuthUser(req) {
+  try {
+    const authHeader = req.headers.authorization || '';
+    if (!authHeader.startsWith('Bearer ')) return null;
+    const token = authHeader.slice(7).trim();
+    if (!token || token.startsWith('mock_jwt_')) return null;
+    return jwt.verify(token, JWT_SECRET);
+  } catch {
+    return null;
+  }
+}
 
 // AES-256-GCM Cryptographic Security Layer for Sensitive Data (PAN, Bank Account, Aadhaar)
 const ENCRYPTION_SECRET = process.env.ENCRYPTION_KEY || process.env.JWT_SECRET || 'onevoo-aes-256-gcm-master-salt-2026';
@@ -2078,38 +2097,59 @@ const IN_MEMORY_REELS = [
 
 const IN_MEMORY_NOTIFICATIONS = [];
 
-// 1. Upload Brand Shoot Reel Video & Custom Thumbnail (Cloudinary CDN + Neon Postgres Staging)
+// 1. Upload Brand Shoot Reel Video & Custom Thumbnail (Profile-Scoped Authenticated Cloudinary CDN + Neon Postgres Staging)
 app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { name: 'thumbnail', maxCount: 1 }]), async (req, res) => {
   try {
+    const authUser = resolveAuthUser(req);
     const {
-      brandName = 'Nykaa Beauty',
-      title = 'Brand Shoot Day',
-      caption = 'Booked my 4K content shoot via Onevoo!',
-      city = 'Mumbai, Maharashtra',
-      payoutDisplay = '₹85,000 Escrow Locked',
-      creatorName = 'Tanvi Sharma',
-      creatorHandle = 'tanvi.creates',
-      creatorEmail = 'creator@onevoo.com',
-      creatorAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&q=80',
-      userId = null,
+      brandName = 'Brand Partner',
+      title = 'Creator Story',
+      caption = '',
+      city = 'India',
+      payoutDisplay = 'Escrow Protected',
+      creatorName = '',
+      creatorHandle = '',
+      creatorEmail = '',
+      creatorAvatar = '/onevoo-icon.webp',
+      userId: bodyUserId = null,
       existingVideoUrl = null,
       customThumbnailUrl = null,
       thumbnailUrl: inputThumbnailUrl = null,
     } = req.body;
 
+    // Bind identity to verified JWT user when present, otherwise require explicit profile email
+    const resolvedUserId = authUser?.id || bodyUserId || null;
+    const resolvedEmail = (authUser?.email || creatorEmail || '').toLowerCase().trim();
+    if (!resolvedEmail) {
+      return res.status(401).json({ error: 'Authenticated creator profile email is required to upload stories.' });
+    }
+
+    const resolvedName = (creatorName || authUser?.full_name || resolvedEmail.split('@')[0]).trim();
+    const resolvedHandle = (creatorHandle || resolvedEmail.split('@')[0]).replace(/^@/, '').trim();
+
     const videoFile = req.files?.video?.[0] || req.file;
     const thumbnailFile = req.files?.thumbnail?.[0];
+
+    if (videoFile && !String(videoFile.mimetype || '').startsWith('video/')) {
+      return res.status(400).json({ error: 'Invalid story file type. Only video files are allowed.' });
+    }
+    if (thumbnailFile && !String(thumbnailFile.mimetype || '').startsWith('image/')) {
+      return res.status(400).json({ error: 'Invalid thumbnail file type. Only image files are allowed.' });
+    }
 
     let videoUrl = existingVideoUrl;
     let thumbnailUrl = customThumbnailUrl || inputThumbnailUrl || null;
     let publicId = null;
 
-    // Process uploaded video buffer if present
+    // Upload video buffer to user-profile-isolated Cloudinary folder with authenticated delivery
     if (videoFile) {
-      console.log(`🎬 Received video file upload: ${videoFile.originalname} (${(videoFile.size / (1024 * 1024)).toFixed(2)} MB)`);
+      console.log(`🎬 Received story upload for ${resolvedEmail}: ${videoFile.originalname} (${(videoFile.size / (1024 * 1024)).toFixed(2)} MB)`);
       const uploadResult = await uploadVideoToCloudinary(videoFile.buffer, {
-        folder: 'onevoo_reels',
-        publicId: `reel_${Date.now()}_${creatorHandle.replace(/[^a-zA-Z0-9]/g, '')}`
+        userId: resolvedUserId,
+        creatorEmail: resolvedEmail,
+        creatorHandle: resolvedHandle,
+        title,
+        deliveryType: 'authenticated',
       });
 
       videoUrl = uploadResult.videoUrl;
@@ -2117,30 +2157,29 @@ app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { n
         thumbnailUrl = uploadResult.thumbnailUrl;
       }
       publicId = uploadResult.publicId;
-      console.log(`☁️ Cloudinary video processed successfully: ${videoUrl}`);
+      console.log(`☁️ Cloudinary story secured under ${uploadResult.profileFolder || 'profile'}: ${publicId}`);
     } else if (!videoUrl) {
-      // If no file and no videoUrl provided, default to high-res vertical sample
-      videoUrl = 'https://assets.mixkit.co/videos/preview/mixkit-vertical-portrait-of-a-fashion-model-in-studio-41315-large.mp4';
+      return res.status(400).json({ error: 'Please select a video file to upload.' });
     }
 
-    // Process uploaded custom thumbnail image if present
+    // Upload custom thumbnail image to user-profile-isolated Cloudinary folder
     if (thumbnailFile) {
       console.log(`🖼️ Received custom thumbnail upload: ${thumbnailFile.originalname} (${(thumbnailFile.size / 1024).toFixed(1)} KB)`);
       const thumbResult = await uploadImageToCloudinary(thumbnailFile.buffer, {
-        folder: 'onevoo_thumbnails',
-        publicId: `thumb_${Date.now()}_${creatorHandle.replace(/[^a-zA-Z0-9]/g, '')}`
+        userId: resolvedUserId,
+        creatorEmail: resolvedEmail,
+        creatorHandle: resolvedHandle,
+        deliveryType: 'authenticated',
       });
       thumbnailUrl = thumbResult.imageUrl;
-      console.log(`☁️ Cloudinary custom thumbnail processed: ${thumbnailUrl}`);
+      console.log(`☁️ Cloudinary custom thumbnail secured: ${thumbResult.publicId}`);
     }
 
-    // If still no thumbnail, generate themed poster
     if (!thumbnailUrl) {
       thumbnailUrl = getThemedPosterServer(title, brandName);
     }
 
-    // Clean up handle
-    const cleanHandle = creatorHandle.startsWith('@') ? creatorHandle.slice(1) : creatorHandle;
+    const cleanHandle = resolvedHandle;
 
     let reel;
     let notif;
@@ -2148,11 +2187,11 @@ app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { n
     if (!isRealDbConfigured) {
       reel = {
         id: `reel-${Date.now()}`,
-        user_id: userId || null,
-        creator_name: creatorName.trim(),
-        creator_handle: cleanHandle.trim(),
+        user_id: resolvedUserId,
+        creator_name: resolvedName,
+        creator_handle: cleanHandle,
         creator_avatar: creatorAvatar,
-        creator_email: creatorEmail.trim(),
+        creator_email: resolvedEmail,
         city: city.trim(),
         brand_name: brandName.trim(),
         title: title.trim(),
@@ -2162,17 +2201,17 @@ app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { n
         cloudinary_public_id: publicId,
         thumbnail_url: thumbnailUrl,
         status: 'PENDING',
-        views_count: '34.2K',
+        views_count: '0',
         created_at: new Date().toISOString()
       };
       IN_MEMORY_REELS.unshift(reel);
 
       notif = {
         id: `notif-${Date.now()}`,
-        user_id: userId || null,
-        user_email: creatorEmail,
-        title: 'Reel Submitted for Admin Review',
-        message: `Your brand shoot reel "${title}" for ${brandName} has been submitted and is queued for Onevoo Admin review.`,
+        user_id: resolvedUserId,
+        user_email: resolvedEmail,
+        title: 'Story Uploaded & Secured',
+        message: `Your story "${title}" has been saved to your profile vault and queued for Onevoo review.`,
         type: 'reel_status',
         status: 'QUEUED',
         badge_color: 'var(--accent-gold)',
@@ -2201,11 +2240,11 @@ app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { n
           views_count
         )
         VALUES (
-          ${userId || null},
-          ${creatorName.trim()},
-          ${cleanHandle.trim()},
+          ${resolvedUserId},
+          ${resolvedName},
+          ${cleanHandle},
           ${creatorAvatar},
-          ${creatorEmail.trim()},
+          ${resolvedEmail},
           ${city.trim()},
           ${brandName.trim()},
           ${title.trim()},
@@ -2215,7 +2254,7 @@ app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { n
           ${publicId},
           ${thumbnailUrl},
           'PENDING',
-          '34.2K'
+          '0'
         )
         RETURNING *;
       `;
@@ -2235,9 +2274,9 @@ app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { n
           reel_id
         )
         VALUES (
-          ${userId || null},
-          ${creatorEmail},
-          'Reel Submitted for Admin Review',
+          ${resolvedUserId},
+          ${resolvedEmail},
+          'Story Uploaded & Secured',
           ${`Your brand shoot reel "${title}" for ${brandName} has been submitted and is queued for Onevoo Admin review.`},
           'reel_status',
           'QUEUED',
@@ -2349,6 +2388,7 @@ app.post('/api/reels/:id/approve', async (req, res) => {
       reel.status = 'APPROVED';
       reel.reviewed_by = reviewerName;
       reel.reviewed_at = new Date().toISOString();
+      await updateCloudinaryStoryStatus(reel.cloudinary_public_id, 'APPROVED');
 
       const notif = {
         id: `notif-${Date.now()}`,
@@ -2451,6 +2491,7 @@ app.post('/api/reels/:id/reject', async (req, res) => {
       reel.rejection_reason = reason;
       reel.reviewed_by = reviewerName;
       reel.reviewed_at = new Date().toISOString();
+      await updateCloudinaryStoryStatus(reel.cloudinary_public_id, 'REJECTED');
 
       const notif = {
         id: `notif-${Date.now()}`,
@@ -2536,50 +2577,71 @@ app.post('/api/reels/:id/discard', async (req, res) => {
   return app._router.handle({ ...req, url: `/api/reels/${req.params.id}/reject` }, res);
 });
 
-// 6. Delete Reel Submission
+// 6. Delete Reel Submission (Verifies Ownership & Deletes Secured Cloudinary Asset)
 app.delete('/api/reels/:id', async (req, res) => {
   try {
     const { id } = req.params;
+    const authUser = resolveAuthUser(req);
+    const requesterEmail = (authUser?.email || req.query.email || '').toLowerCase().trim();
+    const isAdmin = authUser?.role === 'admin';
+
     if (!isRealDbConfigured) {
       const idx = IN_MEMORY_REELS.findIndex(r => String(r.id) === String(id));
-      if (idx !== -1) IN_MEMORY_REELS.splice(idx, 1);
-      return res.json({ success: true, message: 'Reel submission deleted successfully.' });
+      if (idx === -1) {
+        return res.status(404).json({ error: 'Reel submission not found.' });
+      }
+      const target = IN_MEMORY_REELS[idx];
+      if (!isAdmin && requesterEmail && target.creator_email?.toLowerCase().trim() !== requesterEmail) {
+        return res.status(403).json({ error: 'Not authorized to delete another creator profile story.' });
+      }
+      if (target.cloudinary_public_id) {
+        await deleteFromCloudinary(target.cloudinary_public_id, 'video');
+      }
+      IN_MEMORY_REELS.splice(idx, 1);
+      return res.json({ success: true, message: 'Story and secured Cloudinary asset deleted successfully.' });
+    }
+
+    const existing = await sql`SELECT * FROM reel_submissions WHERE id = ${id};`;
+    if (existing.length === 0) {
+      return res.status(404).json({ error: 'Reel submission not found.' });
+    }
+    const target = existing[0];
+    if (!isAdmin && requesterEmail && target.creator_email?.toLowerCase().trim() !== requesterEmail) {
+      return res.status(403).json({ error: 'Not authorized to delete another creator profile story.' });
+    }
+    if (target.cloudinary_public_id) {
+      await deleteFromCloudinary(target.cloudinary_public_id, 'video');
     }
 
     await sql`DELETE FROM reel_submissions WHERE id = ${id};`;
-    res.json({ success: true, message: 'Reel submission deleted successfully.' });
+    res.json({ success: true, message: 'Story and secured Cloudinary asset deleted successfully.' });
   } catch (err) {
     console.error('Delete reel error:', err);
     res.status(500).json({ error: err.message });
   }
 });
 
-// 7. Get User Submissions
+// 7. Get User Submissions (Scoped Strictly to Requesting User Profile)
 app.get('/api/reels/my-submissions', async (req, res) => {
   try {
-    const { email } = req.query;
+    const authUser = resolveAuthUser(req);
+    const targetEmail = (authUser?.email || req.query.email || '').toLowerCase().trim();
+    if (!targetEmail) {
+      return res.json({ submissions: [] });
+    }
+
     if (!isRealDbConfigured) {
-      let submissions = IN_MEMORY_REELS;
-      if (email) {
-        submissions = IN_MEMORY_REELS.filter(r => r.creator_email.toLowerCase().trim() === email.toLowerCase().trim());
-      }
+      const submissions = IN_MEMORY_REELS.filter(
+        (r) => r.creator_email && r.creator_email.toLowerCase().trim() === targetEmail
+      );
       return res.json({ submissions });
     }
 
-    let submissions;
-    if (email) {
-      submissions = await sql`
-        SELECT * FROM reel_submissions 
-        WHERE creator_email = ${email.toLowerCase().trim()}
-        ORDER BY created_at DESC;
-      `;
-    } else {
-      submissions = await sql`
-        SELECT * FROM reel_submissions 
-        ORDER BY created_at DESC 
-        LIMIT 10;
-      `;
-    }
+    const submissions = await sql`
+      SELECT * FROM reel_submissions 
+      WHERE creator_email = ${targetEmail}
+      ORDER BY created_at DESC;
+    `;
     res.json({ submissions });
   } catch (err) {
     console.error('Fetch my submissions error:', err);

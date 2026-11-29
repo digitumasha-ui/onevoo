@@ -111,8 +111,10 @@ function UploadPanel() {
   const fetchMySubmissions = async () => {
     setLoadingSubmissions(true);
     try {
+      const token = localStorage.getItem("onevoo_token");
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
       const emailQuery = creatorEmail ? `?email=${encodeURIComponent(creatorEmail)}` : "";
-      const res = await fetch(`/api/reels/my-submissions${emailQuery}`);
+      const res = await fetch(`/api/reels/my-submissions${emailQuery}`, { headers });
       const data = await res.json();
       if (data.submissions) {
         setMySubmissions(data.submissions);
@@ -169,8 +171,10 @@ function UploadPanel() {
         });
       }, 400);
 
+      const token = localStorage.getItem("onevoo_token");
       const res = await fetch("/api/reels/upload", {
         method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         body: formData,
       });
 
