@@ -61,6 +61,13 @@ export const PAGE_METADATA = {
       'Learn how Onevoo connects viewers, short-video creators, and brands across India with transparent production workflows and content governance.',
     noIndex: false,
   },
+  press: {
+    path: '/press',
+    title: 'Press & Media Kit — Onevoo Creator Economy & Escrow News',
+    description:
+      'Access official Onevoo press releases, editorial soundbites for Forbes & business media, founder background, high-res WebP logos, and media contact details.',
+    noIndex: false,
+  },
   contact: {
     path: '/contact',
     title: 'Contact Onevoo — Brand Inquiries & Creator Support',

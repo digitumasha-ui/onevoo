@@ -56,7 +56,7 @@ export default function BlogArticlePage() {
       <article>
         <header style={{ marginBottom: '28px' }}>
           <div className="mono" style={{ fontSize: '11px', color: 'var(--accent-gold)', marginBottom: '10px' }}>
-            {article.category} • {article.readTime} • {article.author}
+            {article.category} • {article.readTime} • {typeof article.author === 'object' ? article.author.name : article.author}
           </div>
           <h1 className="disp-title-h2" style={{ margin: '0 0 14px' }}>
             {article.title}
@@ -85,6 +85,69 @@ export default function BlogArticlePage() {
             </section>
           ))}
         </div>
+
+        {/* Author Bio & E-E-A-T Credibility Card */}
+        {article.author && (
+          <aside
+            className="satin-card"
+            style={{
+              padding: '24px 28px',
+              borderRadius: '20px',
+              marginTop: '40px',
+              display: 'flex',
+              gap: '20px',
+              alignItems: 'center',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              background: 'rgba(255, 255, 255, 0.02)',
+            }}
+            aria-label="Article Author Biography"
+          >
+            <img
+              src={typeof article.author === 'object' && article.author.avatar ? article.author.avatar : '/onevoo-icon.webp'}
+              alt={typeof article.author === 'object' ? article.author.name : article.author}
+              width="64"
+              height="64"
+              loading="lazy"
+              style={{
+                borderRadius: '50%',
+                objectFit: 'cover',
+                border: '2px solid var(--accent-gold)',
+                flexShrink: 0,
+              }}
+            />
+            <div style={{ flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                <span style={{ fontSize: '16px', fontWeight: 700, color: '#fff' }}>
+                  {typeof article.author === 'object' ? article.author.name : article.author}
+                </span>
+                {typeof article.author === 'object' && article.author.verified && (
+                  <span
+                    style={{
+                      background: 'rgba(52, 211, 153, 0.15)',
+                      color: '#34d399',
+                      fontSize: '11px',
+                      padding: '2px 8px',
+                      borderRadius: '99px',
+                      fontWeight: 600,
+                    }}
+                  >
+                    ✓ Verified Author
+                  </span>
+                )}
+              </div>
+              {typeof article.author === 'object' && article.author.role && (
+                <div style={{ fontSize: '13px', color: 'var(--accent-gold)', marginBottom: '8px', fontWeight: 500 }}>
+                  {article.author.role}
+                </div>
+              )}
+              {typeof article.author === 'object' && article.author.bio && (
+                <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.6 }}>
+                  {article.author.bio}
+                </p>
+              )}
+            </div>
+          </aside>
+        )}
 
         {/* Contextual CTA & Internal Links */}
         <aside className="satin-card" style={{ padding: '24px', borderRadius: '18px', marginTop: '40px' }}>

@@ -41,7 +41,9 @@ export default function SEOHead({
   noIndex = false,
   keywords = '',
   schema = null,
+  structuredData = null,
 }) {
+  const activeSchema = schema || structuredData;
   const finalTitle = formatTitle(title);
   const finalDescription = formatDescription(description);
   const canonicalUrl = buildCanonicalUrl(path);
@@ -94,5 +96,6 @@ export default function SEOHead({
     }
   }, [finalTitle, finalDescription, canonicalUrl, robotsValue, ogType, ogImage, keywords]);
 
-  return schema ? <JsonLd data={schema} /> : null;
+  const activeData = schema || structuredData;
+  return activeData ? <JsonLd data={activeData} /> : null;
 }

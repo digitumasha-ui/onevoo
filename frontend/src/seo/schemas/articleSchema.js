@@ -15,7 +15,13 @@ export function buildArticleSchema(article) {
     datePublished: article.publishedAt,
     dateModified: article.updatedAt || article.publishedAt,
     inLanguage: 'en-IN',
-    author: {
+    author: typeof article.author === 'object' ? {
+      '@type': 'Person',
+      name: article.author.name,
+      jobTitle: article.author.role,
+      image: article.author.avatar ? (article.author.avatar.startsWith('http') ? article.author.avatar : `${SITE_CONFIG.domain}${article.author.avatar}`) : undefined,
+      url: `${SITE_CONFIG.domain}/about`,
+    } : {
       '@type': 'Organization',
       name: article.author || 'Onevoo Editorial Team',
       url: `${SITE_CONFIG.domain}/about`,

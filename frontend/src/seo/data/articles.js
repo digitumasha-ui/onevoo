@@ -13,7 +13,13 @@ export const BLOG_ARTICLES = [
     publishedAt: '2026-08-15T09:00:00+05:30',
     updatedAt: '2026-09-01T09:00:00+05:30',
     readTime: '5 min read',
-    author: 'Onevoo Editorial Team',
+    author: {
+      name: 'Tanvi Sharma',
+      role: 'Lead Creator Operations & Community',
+      bio: 'Tanvi oversees creator onboarding, rate card strategy, and regional community growth across Mumbai, Delhi, and Bengaluru at Onevoo.',
+      avatar: '/onevoo-icon.webp',
+      verified: true,
+    },
     coverImage: '/og-journal.svg',
     relatedCategory: 'lifestyle',
     sections: [
@@ -44,7 +50,13 @@ export const BLOG_ARTICLES = [
     publishedAt: '2026-08-22T09:00:00+05:30',
     updatedAt: '2026-09-02T09:00:00+05:30',
     readTime: '6 min read',
-    author: 'Onevoo Production Desk',
+    author: {
+      name: 'Rohan Mehra',
+      role: 'Director of Video Production & Safe Zones',
+      bio: 'Commercial director with 8+ years producing 9:16 mobile campaigns for Tier-1 beauty and lifestyle consumer brands in India.',
+      avatar: '/onevoo-icon.webp',
+      verified: true,
+    },
     coverImage: '/og-journal.svg',
     relatedCategory: 'technology',
     sections: [
@@ -71,7 +83,13 @@ export const BLOG_ARTICLES = [
     publishedAt: '2026-09-05T09:00:00+05:30',
     updatedAt: '2026-09-10T09:00:00+05:30',
     readTime: '5 min read',
-    author: 'Onevoo Partnerships Team',
+    author: {
+      name: 'Aman Verma',
+      role: 'Head of Brand Partnerships & Escrow',
+      bio: 'Advises DTC brands and regional creators on milestone escrow frameworks, transparent deliverables, and ASCI regulatory compliance.',
+      avatar: '/onevoo-icon.webp',
+      verified: true,
+    },
     coverImage: '/og-journal.svg',
     relatedCategory: 'fashion',
     sections: [
@@ -98,7 +116,13 @@ export const BLOG_ARTICLES = [
     publishedAt: '2026-09-12T09:00:00+05:30',
     updatedAt: '2026-09-15T09:00:00+05:30',
     readTime: '4 min read',
-    author: 'Onevoo Product Team',
+    author: {
+      name: 'Pooja Iyer',
+      role: 'Principal Systems Architect',
+      bio: 'Architect of Onevoo Creative OS. Focuses on safe-zone mobile rendering, digital call sheets, and sub-2-second creator app experiences.',
+      avatar: '/onevoo-icon.webp',
+      verified: true,
+    },
     coverImage: '/og-journal.svg',
     relatedCategory: 'beauty',
     sections: [

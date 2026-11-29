@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import SEOHead from '../../seo/components/SEOHead.jsx';
 import Breadcrumbs from '../../seo/components/Breadcrumbs.jsx';
 import { PAGE_METADATA } from '../../seo/data/pageMetadata.js';
+import { buildFaqSchema } from '../../seo/schemas/index.js';
 import { trackEvent } from '../../utils/analytics.js';
 
 export default function ForCreatorsPage() {
@@ -24,12 +25,35 @@ export default function ForCreatorsPage() {
     },
   ];
 
+  const CREATOR_FAQS = [
+    {
+      question: 'How much does it cost to join Onevoo as a creator?',
+      answer: 'Joining Onevoo and launching your public media kit and rate card is 100% free with zero platform commission on standard collaborations.',
+    },
+    {
+      question: 'How does Onevoo Milestone Escrow protect my payments?',
+      answer: 'Before production begins, brand partners lock campaign funds into escrow. When agreed milestones (treatment, rough cut, final approved reel) are met, funds release immediately without payment delays.',
+    },
+    {
+      question: 'Can I link my existing Instagram, YouTube and TikTok handles?',
+      answer: 'Yes! Onevoo seamlessly showcases your cross-platform audience metrics, verified handles, and top 9:16 reels in one shareable media kit.',
+    },
+    {
+      question: 'What is 9:16 Safe-Zone Moderation?',
+      answer: 'Our automated compliance check ensures captions, action titles, and sponsor logos stay inside the 9:16 safe zone so native mobile UI overlays never cut off your content.',
+    },
+  ];
+
+  const faqSchema = buildFaqSchema(CREATOR_FAQS);
+  const [openFaq, setOpenFaq] = useState(null);
+
   return (
     <main className="sec wrap" style={{ paddingTop: '110px', paddingBottom: '80px' }}>
       <SEOHead
         title={PAGE_METADATA.forCreators.title}
         description={PAGE_METADATA.forCreators.description}
         path={PAGE_METADATA.forCreators.path}
+        schema={faqSchema}
       />
 
       <Breadcrumbs
@@ -72,6 +96,50 @@ export default function ForCreatorsPage() {
             <p style={{ color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1.6, margin: 0 }}>{item.desc}</p>
           </article>
         ))}
+      </section>
+
+      {/* Frequently Asked Questions */}
+      <section aria-label="Creator Frequently Asked Questions" style={{ marginBottom: '44px' }}>
+        <div style={{ marginBottom: '24px' }}>
+          <span className="tech-label-mono">FREQUENTLY ASKED QUESTIONS</span>
+          <h2 className="disp-title-h2" style={{ fontSize: '26px', margin: '8px 0 0' }}>
+            EVERYTHING YOU NEED TO KNOW ABOUT <em>ONEVOO</em>
+          </h2>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {CREATOR_FAQS.map((faq, idx) => {
+            const isOpen = openFaq === idx;
+            return (
+              <div
+                key={faq.question}
+                className="satin-card"
+                style={{
+                  borderRadius: '16px',
+                  padding: '20px 24px',
+                  cursor: 'pointer',
+                  border: isOpen ? '1px solid var(--accent-gold)' : '1px solid rgba(255, 255, 255, 0.08)',
+                  transition: 'all 0.2s ease',
+                }}
+                onClick={() => setOpenFaq(isOpen ? null : idx)}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 style={{ fontSize: '16px', fontWeight: 600, margin: 0, color: isOpen ? 'var(--accent-gold)' : '#fff' }}>
+                    {faq.question}
+                  </h3>
+                  <span style={{ fontSize: '18px', color: 'var(--text-muted)', marginLeft: '12px' }}>
+                    {isOpen ? '−' : '+'}
+                  </span>
+                </div>
+                {isOpen && (
+                  <p style={{ margin: '14px 0 0', color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1.65 }}>
+                    {faq.answer}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </section>
 
       <section className="satin-card" style={{ padding: '28px', borderRadius: '20px' }}>

@@ -152,6 +152,9 @@ export default function AboutPage() {
           Onevoo is built on honest software engineering with real video uploads, transparent editorial review, and full adherence to ASCI disclosure guidelines.
         </p>
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+          <Link to="/press" className="btn btn-ghost" style={{ borderRadius: '99px', padding: '10px 20px', fontSize: '12px' }}>
+            Press &amp; Media Kit
+          </Link>
           <Link to="/privacy" className="btn btn-ghost" style={{ borderRadius: '99px', padding: '10px 20px', fontSize: '12px' }}>
             Privacy Policy
           </Link>

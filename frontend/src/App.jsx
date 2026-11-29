@@ -27,6 +27,7 @@ const ContentManagementPage = lazy(() => import('./components/public/ContentMana
 const BlogIndexPage = lazy(() => import('./components/public/BlogIndexPage'));
 const BlogArticlePage = lazy(() => import('./components/public/BlogArticlePage'));
 const AboutPage = lazy(() => import('./components/public/AboutPage'));
+const PressPage = lazy(() => import('./components/public/PressPage'));
 const ContactPage = lazy(() => import('./components/public/ContactPage'));
 const MySpace = lazy(() => import('./components/viewer/MySpace'));
 import OnboardingModal from './components/onboarding/OnboardingModal';
@@ -136,6 +137,7 @@ function App() {
                         <Route path="/blog" element={<BlogIndexPage />} />
                         <Route path="/blog/:slug" element={<BlogArticlePage />} />
                         <Route path="/about" element={<AboutPage />} />
+                        <Route path="/press" element={<PressPage />} />
                         <Route path="/contact" element={<ContactPage />} />
                         <Route path="/terms" element={<TermsPage />} />
                         <Route path="/book-demo" element={<BookingPage />} />

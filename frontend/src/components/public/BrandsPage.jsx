@@ -1,11 +1,29 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import SEOHead from '../../seo/components/SEOHead.jsx';
 import Breadcrumbs from '../../seo/components/Breadcrumbs.jsx';
 import { PAGE_METADATA } from '../../seo/data/pageMetadata.js';
 import { trackEvent } from '../../utils/analytics.js';
+import { buildFaqSchema } from '../../seo/schemas/faqSchema.js';
+
+const BRAND_FAQS = [
+  {
+    question: 'How does Onevoo guarantee creator deliverable quality?',
+    answer: 'Every deliverable passes through our automated 9:16 vertical safe-zone QA tool to verify UI margin safety, high-bitrate audio/video fidelity, and brief compliance before approval.',
+  },
+  {
+    question: 'How do milestone escrow payments protect brand campaign budgets?',
+    answer: 'Campaign funds remain locked in an RBI-compliant milestone escrow vault. Payouts are only released to creators after your marketing team reviews and signs off on agreed deliverables.',
+  },
+  {
+    question: 'Can enterprise teams coordinate multi-city shoots and studios?',
+    answer: 'Yes. Onevoo provides integrated digital call sheets, crew dispatch, and studio space bookings across major production hubs including Mumbai, Delhi NCR, and Bengaluru.',
+  },
+];
 
 export default function BrandsPage() {
+  const [openFaq, setOpenFaq] = useState(null);
+
   const pillars = [
     {
       title: 'Discover Vetted Indian Creators',
@@ -27,6 +45,7 @@ export default function BrandsPage() {
         title={PAGE_METADATA.brands.title}
         description={PAGE_METADATA.brands.description}
         path={PAGE_METADATA.brands.path}
+        structuredData={buildFaqSchema(BRAND_FAQS)}
       />
 
       <Breadcrumbs
@@ -66,6 +85,50 @@ export default function BrandsPage() {
             <p style={{ color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1.6, margin: 0 }}>{item.desc}</p>
           </article>
         ))}
+      </section>
+
+      {/* Frequently Asked Questions */}
+      <section aria-label="Brand Frequently Asked Questions" style={{ marginBottom: '44px' }}>
+        <div style={{ marginBottom: '24px' }}>
+          <span className="tech-label-mono">FREQUENTLY ASKED QUESTIONS</span>
+          <h2 className="disp-title-h2" style={{ fontSize: '26px', margin: '8px 0 0' }}>
+            BRAND PARTNERSHIPS &amp; <em>ESCROW WORKFLOW</em>
+          </h2>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {BRAND_FAQS.map((faq, idx) => {
+            const isOpen = openFaq === idx;
+            return (
+              <div
+                key={faq.question}
+                className="satin-card"
+                style={{
+                  borderRadius: '16px',
+                  padding: '20px 24px',
+                  cursor: 'pointer',
+                  border: isOpen ? '1px solid var(--accent-gold)' : '1px solid rgba(255, 255, 255, 0.08)',
+                  transition: 'all 0.2s ease',
+                }}
+                onClick={() => setOpenFaq(isOpen ? null : idx)}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 style={{ fontSize: '16px', fontWeight: 600, margin: 0, color: isOpen ? 'var(--accent-gold)' : '#fff' }}>
+                    {faq.question}
+                  </h3>
+                  <span style={{ fontSize: '18px', color: 'var(--text-muted)', marginLeft: '12px' }}>
+                    {isOpen ? '−' : '+'}
+                  </span>
+                </div>
+                {isOpen && (
+                  <p style={{ margin: '14px 0 0', color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1.65 }}>
+                    {faq.answer}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </section>
 
       <section className="satin-card" style={{ padding: '28px', borderRadius: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>

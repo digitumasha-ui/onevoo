@@ -63,6 +63,66 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 const JWT_SECRET = process.env.JWT_SECRET || 'onevoo-neon-enterprise-secret-2026';
 
+// AES-256-GCM Cryptographic Security Layer for Sensitive Data (PAN, Bank Account, Aadhaar)
+const ENCRYPTION_SECRET = process.env.ENCRYPTION_KEY || process.env.JWT_SECRET || 'onevoo-aes-256-gcm-master-salt-2026';
+const AES_KEY = crypto.createHash('sha256').update(ENCRYPTION_SECRET).digest(); // Always strictly 32 bytes
+
+export function encryptSensitiveField(text) {
+  if (!text || typeof text !== 'string') return text;
+  try {
+    const iv = crypto.randomBytes(12); // GCM standard 96-bit IV
+    const cipher = crypto.createCipheriv('aes-256-gcm', AES_KEY, iv);
+    let encrypted = cipher.update(text, 'utf8', 'hex');
+    encrypted += cipher.final('hex');
+    const authTag = cipher.getAuthTag().toString('hex');
+    return `enc:gcm:${iv.toString('hex')}:${authTag}:${encrypted}`;
+  } catch (err) {
+    console.error('Field encryption failed:', err);
+    return text;
+  }
+}
+
+export function decryptSensitiveField(cipherText) {
+  if (!cipherText || typeof cipherText !== 'string' || !cipherText.startsWith('enc:gcm:')) {
+    return cipherText;
+  }
+  try {
+    const parts = cipherText.split(':');
+    if (parts.length !== 5) return cipherText;
+    const [, , ivHex, tagHex, dataHex] = parts;
+    const decipher = crypto.createDecipheriv('aes-256-gcm', AES_KEY, Buffer.from(ivHex, 'hex'));
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    let decrypted = decipher.update(dataHex, 'hex', 'utf8');
+    decrypted += decipher.final('utf8');
+    return decrypted;
+  } catch (err) {
+    console.error('Field decryption failed:', err);
+    return cipherText;
+  }
+}
+
+export function maskSensitiveField(value, visibleCount = 4) {
+  if (!value) return '';
+  const str = String(value);
+  if (str.length <= visibleCount) return '••••';
+  return '•'.repeat(Math.max(4, str.length - visibleCount)) + str.slice(-visibleCount);
+}
+
+export function sanitizeVerificationRecord(record) {
+  if (!record) return null;
+  const rawPan = decryptSensitiveField(record.pan_card_number_encrypted || '');
+  const rawBank = decryptSensitiveField(record.bank_account_number || '');
+  
+  return {
+    ...record,
+    pan_card_number_encrypted: undefined, // Never expose raw encrypted field to frontend
+    pan_masked: rawPan ? `${rawPan.slice(0, 3)}•••••${rawPan.slice(-2)}` : null,
+    bank_account_masked: rawBank ? maskSensitiveField(rawBank, 4) : null,
+    aadhaar_number_masked: record.aadhaar_number_masked || 'XXXX-XXXX-8921'
+  };
+}
+export const sanitizeKycRecord = sanitizeVerificationRecord;
+
 // Request Monitoring & Grafana Loki structured access logging
 app.use(requestMonitoringMiddleware);
 
@@ -3131,7 +3191,7 @@ app.get('/api/kyc/status', async (req, res) => {
       `;
     }
 
-    const verification = query[0] || null;
+    const verification = query[0] ? sanitizeKycRecord(query[0], false) : null;
     res.json({
       success: true,
       verification,
@@ -3317,9 +3377,9 @@ app.post('/api/kyc/submit', async (req, res) => {
         UPDATE creator_verifications
         SET
           legal_name_on_pan = ${legalName.trim()},
-          pan_card_number_encrypted = ${cleanPan},
+          pan_card_number_encrypted = ${encryptSensitiveField(cleanPan)},
           aadhaar_number_masked = ${maskedAadhaar},
-          bank_account_number = ${bankAccountNumber ? bankAccountNumber.trim() : null},
+          bank_account_number = ${bankAccountNumber ? encryptSensitiveField(bankAccountNumber.trim()) : null},
           ifsc_code = ${ifscCode ? ifscCode.toUpperCase().trim() : null},
           upi_id = ${upiId ? upiId.trim() : null},
           selfie_url = ${selfieUrl},
@@ -3344,9 +3404,9 @@ app.post('/api/kyc/submit', async (req, res) => {
           125000,
           4.50,
           ${legalName.trim()},
-          ${cleanPan},
+          ${encryptSensitiveField(cleanPan)},
           ${maskedAadhaar},
-          ${bankAccountNumber ? bankAccountNumber.trim() : null},
+          ${bankAccountNumber ? encryptSensitiveField(bankAccountNumber.trim()) : null},
           ${ifscCode ? ifscCode.toUpperCase().trim() : null},
           ${upiId ? upiId.trim() : null},
           ${selfieUrl},
@@ -3454,7 +3514,7 @@ app.get('/api/kyc/admin/queue', async (req, res) => {
 
     res.json({
       success: true,
-      queue: query,
+      queue: (query || []).map(item => sanitizeKycRecord(item, true)),
       counts: {
         total: query.length,
         pending: pendingCount[0]?.count || 0,
@@ -3781,6 +3841,7 @@ app.get('/sitemap.xml', async (_req, res) => {
       '/content-management',
       '/blog',
       '/about',
+      '/press',
       '/contact',
       '/book-demo',
       '/terms',
