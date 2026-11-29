@@ -1,5 +1,7 @@
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
+import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
@@ -63,6 +65,30 @@ const JWT_SECRET = process.env.JWT_SECRET || 'onevoo-neon-enterprise-secret-2026
 
 // Request Monitoring & Grafana Loki structured access logging
 app.use(requestMonitoringMiddleware);
+
+// High-Concurrency HTTP Gzip/Brotli Compression
+app.use(compression());
+
+// General API Rate Limiting (Protects server from traffic spikes and scrapers)
+const generalApiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 600, // 600 requests per 15 mins per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests from this IP, please try again after 15 minutes' },
+});
+app.use('/api/', generalApiLimiter);
+
+// Strict Rate Limiting for Auth & OTP verification (Blocks brute-force & spamming)
+const sensitiveAuthLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25, // 25 attempts per 15 mins per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many attempts on authentication or OTP. Please wait 15 minutes before trying again.' },
+});
+app.use('/api/auth/', sensitiveAuthLimiter);
+app.use('/api/email/', sensitiveAuthLimiter);
 
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: '10mb' }));
@@ -3628,9 +3654,10 @@ async function getApprovedPublicVideos() {
   }
 }
 
-// Public Approved Videos (Privacy-Safe)
+// Public Approved Videos (Privacy-Safe & Edge-Cached for High Concurrency)
 app.get('/api/public/videos', async (_req, res) => {
   try {
+    res.set('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=300');
     const videos = await getApprovedPublicVideos();
     res.json({ videos, total: videos.length });
   } catch (err) {
@@ -3641,6 +3668,7 @@ app.get('/api/public/videos', async (_req, res) => {
 // Public Single Video by Slug or ID
 app.get('/api/public/videos/:slug', async (req, res) => {
   try {
+    res.set('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=300');
     const target = String(req.params.slug || '').toLowerCase();
     const videos = await getApprovedPublicVideos();
     const match = videos.find(
@@ -3655,9 +3683,10 @@ app.get('/api/public/videos/:slug', async (req, res) => {
   }
 });
 
-// Public Approved Creators (Strictly excludes email, phone, PAN, Aadhaar, bank)
+// Public Approved Creators (Edge-Cached for High Concurrency)
 app.get('/api/public/creators', async (_req, res) => {
   try {
+    res.set('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=300');
     if (!isRealDbConfigured) {
       const creators = Array.from(FALLBACK_USERS.values())
         .filter((entry) => entry.user.role === 'creator' && entry.user.verification_status === 'approved')
