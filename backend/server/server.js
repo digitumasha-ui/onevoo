@@ -17,6 +17,20 @@ import {
   sendBookingConfirmationEmail,
   verifyEmailConnection
 } from './emailService.js';
+import {
+  uploadToR2,
+  getPresignedR2UploadUrl,
+  verifyR2Connection,
+  isR2Configured,
+  getR2PublicUrl
+} from './r2Storage.js';
+import {
+  initSentry,
+  requestMonitoringMiddleware,
+  getPrometheusMetrics,
+  getHealthStatus,
+  captureException
+} from './monitoring.js';
 
 import fs from 'fs';
 
@@ -35,6 +49,9 @@ for (const envFile of envCandidates) {
   }
 }
 
+// Initialize Sentry backend error tracking & performance monitoring
+initSentry();
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 200 * 1024 * 1024 } // 200 MB limit
@@ -43,6 +60,9 @@ const upload = multer({
 const app = express();
 const PORT = process.env.PORT || 3001;
 const JWT_SECRET = process.env.JWT_SECRET || 'onevoo-neon-enterprise-secret-2026';
+
+// Request Monitoring & Grafana Loki structured access logging
+app.use(requestMonitoringMiddleware);
 
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: '10mb' }));
@@ -68,37 +88,41 @@ const authenticateToken = async (req, res, next) => {
   }
 };
 
-// 1. Healthcheck & Neon DB Connection Status
-app.get('/api/health', async (req, res) => {
+// 1. Unified Healthcheck (Neon DB, Cloudflare R2, Email, APM)
+app.get('/api/health', async (_req, res) => {
   try {
-    if (!isRealDbConfigured) {
-      return res.json({
-        status: 'online',
-        mode: 'zero-config-fallback',
-        provider: 'Onevoo Fallback User Store',
-        message: 'Database operating in Zero-Config mode.',
-        totalRegisteredUsers: FALLBACK_USERS.size
-      });
+    let dbStatus = 'zero-config-fallback';
+    let dbDetails = null;
+
+    if (isRealDbConfigured) {
+      try {
+        const result = await sql`SELECT NOW() as db_time, current_database() as db_name;`;
+        const userCount = await sql`SELECT COUNT(*)::int as total_users FROM users;`;
+        dbStatus = 'live-neon-postgresql';
+        dbDetails = {
+          database: result[0]?.db_name,
+          dbTime: result[0]?.db_time,
+          totalUsers: userCount[0]?.total_users || 0,
+        };
+      } catch (err) {
+        dbStatus = 'neon-unreachable-fallback';
+      }
     }
 
-    const result = await sql`SELECT NOW() as db_time, current_database() as db_name, current_user as db_user;`;
-    const userCount = await sql`SELECT COUNT(*)::int as total_users FROM users;`;
+    const r2Status = isR2Configured() ? 'live' : 'simulation';
+    const health = getHealthStatus({
+      dbStatus: dbDetails ? `${dbStatus} (${dbDetails.totalUsers} users)` : dbStatus,
+      r2Status,
+      emailStatus: 'ready',
+    });
+
     res.json({
-      status: 'online',
-      provider: 'Neon Serverless PostgreSQL',
-      endpoint: 'ap-southeast-1.aws.neon.tech',
-      database: result[0]?.db_name,
-      dbTime: result[0]?.db_time,
-      totalRegisteredUsers: userCount[0]?.total_users || 0
+      ...health,
+      dbDetails,
+      fallbackStoreUsers: FALLBACK_USERS.size,
     });
   } catch (err) {
-    res.json({
-      status: 'online',
-      mode: 'zero-config-fallback',
-      provider: 'Onevoo Fallback User Store',
-      error: err.message,
-      totalRegisteredUsers: FALLBACK_USERS.size
-    });
+    res.status(500).json({ status: 'unhealthy', error: err.message });
   }
 });
 
@@ -842,6 +866,83 @@ app.post('/api/email/verify-otp', (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+/* ==============================================================================
+ * CLOUDFLARE R2 STORAGE API ENDPOINTS (S3-COMPATIBLE ZERO EGRESS)
+ * ============================================================================== */
+
+// 4.5 Cloudflare R2 Connection & Configuration Status
+app.get('/api/storage/r2-status', async (_req, res) => {
+  try {
+    const status = await verifyR2Connection();
+    res.json(status);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 4.6 Request Cloudflare R2 Pre-Signed Direct Upload URL
+app.post('/api/storage/r2-presign', authenticateToken, async (req, res) => {
+  try {
+    const { filename, contentType = 'video/mp4', folder = 'reels' } = req.body || {};
+    const sanitizedName = (filename || `upload-${Date.now()}`).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const key = `${folder}/${Date.now()}-${sanitizedName}`;
+
+    const presigned = await getPresignedR2UploadUrl({
+      key,
+      contentType,
+      expiresIn: 3600, // 1 hour
+    });
+
+    res.json(presigned);
+  } catch (err) {
+    console.error('R2 Presign error:', err);
+    res.status(500).json({ error: err.message || 'Failed to generate R2 pre-signed upload URL' });
+  }
+});
+
+// 4.7 Direct Server-Side Upload to Cloudflare R2
+app.post('/api/storage/r2-upload', authenticateToken, upload.single('file'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file provided for upload' });
+    }
+
+    const folder = req.body.folder || 'reels';
+    const sanitizedName = req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const key = `${folder}/${Date.now()}-${sanitizedName}`;
+
+    const result = await uploadToR2({
+      buffer: req.file.buffer,
+      key,
+      contentType: req.file.mimetype,
+    });
+
+    res.json({
+      success: true,
+      message: 'File successfully uploaded to Cloudflare R2',
+      ...result,
+    });
+  } catch (err) {
+    console.error('R2 upload error:', err);
+    res.status(500).json({ error: err.message || 'Failed to upload file to Cloudflare R2' });
+  }
+});
+
+/* ==============================================================================
+ * OBSERVABILITY, MONITORING & GRAFANA / SENTRY METRICS ENDPOINTS
+ * ============================================================================== */
+
+// 4.8 Prometheus / Grafana Metrics Scrape Endpoint
+app.get('/api/metrics', (_req, res) => {
+  try {
+    const metricsText = getPrometheusMetrics();
+    res.set('Content-Type', 'text/plain; version=0.0.4');
+    res.send(metricsText);
+  } catch (err) {
+    res.status(500).send(`# Error generating Prometheus metrics: ${err.message}`);
   }
 });
 
