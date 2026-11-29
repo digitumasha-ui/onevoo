@@ -218,17 +218,52 @@ export default function CreatorStories() {
 
       {/* Side-by-Side Horizontal Scroll Container */}
       {!loading && stories.length === 0 ? (
-        <div className="satin-card" style={{ position: "relative", zIndex: 2, padding: "36px 28px", borderRadius: "18px", textAlign: "center" }}>
-          <div className="mono" style={{ fontSize: "11px", color: "var(--accent-gold)", marginBottom: "8px" }}>
-            LIVE FEED
+        <div
+          className="satin-card creator-empty-feed-card"
+          style={{
+            position: "relative",
+            zIndex: 2,
+            padding: "36px 28px",
+            borderRadius: "18px",
+            textAlign: "center",
+            background: "linear-gradient(180deg, rgba(22, 26, 38, 0.7) 0%, rgba(14, 17, 24, 0.85) 100%)",
+            border: "1px dashed rgba(255, 255, 255, 0.12)",
+            marginBottom: "16px",
+          }}
+        >
+          <div
+            className="mono"
+            style={{
+              fontSize: "11px",
+              color: "var(--accent-lime, #a7f36b)",
+              marginBottom: "8px",
+              letterSpacing: "0.08em",
+              fontWeight: 700,
+            }}
+          >
+            ● LIVE CREATOR FEED
           </div>
-          <h3 style={{ fontSize: "20px", margin: "0 0 8px" }}>No Public Reels Published Yet</h3>
-          <p style={{ color: "var(--text-muted)", maxWidth: "480px", margin: "0 auto 20px", fontSize: "14px" }}>
-            Published reels appear here once uploaded and approved by moderation. Explore our platform workflow or join as a creator.
+          <h3 style={{ fontSize: "20px", margin: "0 0 8px", color: "#ffffff", fontWeight: 700 }}>
+            No Public Reels Published Yet
+          </h3>
+          <p
+            style={{
+              color: "var(--text-muted, #94a3b8)",
+              maxWidth: "500px",
+              margin: "0 auto 20px",
+              fontSize: "13.5px",
+              lineHeight: 1.55,
+            }}
+          >
+            Published reels appear here live once uploaded and approved by moderation. Explore trending categories or join as a creator.
           </p>
           <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
-            <Link to="/for-creators" className="btn btn-solid">Join as a Creator</Link>
-            <Link to="/discover" className="btn btn-ghost">Open Discover Hub</Link>
+            <Link to="/for-creators" className="btn btn-solid" style={{ minWidth: "150px" }}>
+              Join as a Creator
+            </Link>
+            <Link to="/discover" className="btn btn-ghost" style={{ minWidth: "150px" }}>
+              Open Discover Hub
+            </Link>
           </div>
         </div>
       ) : (
@@ -482,20 +517,31 @@ export default function CreatorStories() {
         style={{
           position: "relative",
           zIndex: 2,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "20px",
+          padding: "24px 30px",
+          borderRadius: "16px",
+          marginTop: "20px",
+          background: "linear-gradient(135deg, rgba(20, 24, 34, 0.95) 0%, rgba(13, 16, 23, 0.98) 100%)",
+          border: "1px solid rgba(255, 255, 255, 0.08)",
+          boxShadow: "0 10px 30px rgba(0, 0, 0, 0.35)",
         }}
       >
-        <div className="creator-cta-info" style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-          <div className="creator-avatars-cluster" style={{ display: "flex", marginLeft: "10px" }}>
-            {stories.slice(0, 4).map((c, i) => (
+        <div className="creator-cta-info" style={{ display: "flex", alignItems: "center", gap: "16px", flex: "1 1 360px" }}>
+          <div className="creator-avatars-cluster" style={{ display: "flex", flexShrink: 0, marginLeft: "10px" }}>
+            {DIVERSE_AVATARS.slice(0, 4).map((avatarUrl, i) => (
               <img
-                key={c.id}
-                src={c.avatar}
-                alt={c.name}
+                key={i}
+                src={avatarUrl}
+                alt="Verified Onevoo Creator"
                 style={{
-                  width: "36px",
-                  height: "36px",
+                  width: "38px",
+                  height: "38px",
                   borderRadius: "50%",
-                  border: "2px solid var(--satin-border, #09090b)",
+                  border: "2px solid #0b0d13",
                   marginLeft: "-10px",
                   objectFit: "cover",
                 }}
@@ -504,11 +550,16 @@ export default function CreatorStories() {
           </div>
 
           <div>
-            <h4 style={{ margin: 0, fontSize: "14px", fontWeight: 700, color: "var(--paper-soft)" }}>
-              Join 2,400+ Verified Indian Creators Earning on Onevoo
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "3px" }}>
+              <span className="mono" style={{ fontSize: "10px", color: "var(--accent-lime, #a7f36b)", fontWeight: 700, letterSpacing: "0.06em" }}>
+                ESTABLISHED 2026 · CREATOR ECOSYSTEM
+              </span>
+            </div>
+            <h4 style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "var(--paper-soft, #f8fafc)", letterSpacing: "-0.01em" }}>
+              Elevate Your Creative Independence on Onevoo
             </h4>
-            <p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--text-muted)", lineHeight: 1.4 }}>
-              Automatic milestone escrow payments, zero payment delays, and direct brand access.
+            <p style={{ margin: "3px 0 0", fontSize: "12.5px", color: "var(--text-muted, #94a3b8)", lineHeight: 1.4 }}>
+              Direct brand collaborations, transparent milestone escrow payments, and zero platform commission.
             </p>
           </div>
         </div>
@@ -517,6 +568,7 @@ export default function CreatorStories() {
           type="button"
           onClick={() => setShowVerificationHub(true)}
           className="btn-magnetic creator-verification-btn"
+          style={{ flexShrink: 0 }}
         >
           <span className="btn-lightning-icon">⚡</span>
           <span>APPLY FOR CREATOR VERIFICATION</span>
