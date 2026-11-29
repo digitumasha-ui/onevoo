@@ -30,6 +30,7 @@ const AboutPage = lazy(() => import('./components/public/AboutPage'));
 const ContactPage = lazy(() => import('./components/public/ContactPage'));
 const MySpace = lazy(() => import('./components/viewer/MySpace'));
 import OnboardingModal from './components/onboarding/OnboardingModal';
+import PwaInstallBanner from './components/pwa/PwaInstallBanner';
 
 // Lazy load auxiliary pages & Enterprise Studio Modules
 const CreativeOSStudio = lazy(() => import('./components/Studio/CreativeOSStudio'));
@@ -128,6 +129,7 @@ function App() {
                         <Route path="/category/:slug" element={<CategoryPage />} />
                         <Route path="/creators" element={<CreatorsDirectoryPage />} />
                         <Route path="/creators/:handle" element={<CreatorProfilePage />} />
+                        <Route path="/@:handle" element={<CreatorProfilePage />} />
                         <Route path="/brands" element={<BrandsPage />} />
                         <Route path="/for-creators" element={<ForCreatorsPage />} />
                         <Route path="/content-management" element={<ContentManagementPage />} />
@@ -167,6 +169,7 @@ function App() {
                   </div>
                   <Footer />
                   <BackToTopButton />
+                  <PwaInstallBanner />
                 </CoreAppShell>
               </Router>
             </ComingSoonProvider>

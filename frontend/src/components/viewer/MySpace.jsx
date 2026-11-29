@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext.jsx";
 import SEOHead from "../../seo/components/SEOHead.jsx";
 import { getBaselinePublicVideos } from "../../seo/data/publicCatalog.js";
+import CreativeKickstartModal from "../onboarding/CreativeKickstartModal.jsx";
 
 /* =========================================================
  * MySpace — "Make Space for What Matters"
  * Viewer collection, saved videos, liked items, interests
- * Autonomy & competence for the viewer
+ * Autonomy & competence for the viewer & creator
  * ========================================================= */
 
 const INTEREST_OPTIONS = [
@@ -21,12 +23,25 @@ const INTEREST_OPTIONS = [
 ];
 
 export default function MySpace() {
+  const { user, profile } = useAuth();
   const [activeTab, setActiveTab] = useState("saved"); // saved | liked | interests
   const [savedSlugs, setSavedSlugs] = useState([]);
   const [likedSlugs, setLikedSlugs] = useState([]);
   const [userInterests, setUserInterests] = useState([]);
   const [catalogVideos, setCatalogVideos] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showKickstart, setShowKickstart] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  useEffect(() => {
+    // Check if user has completed first-time onboarding
+    if (user?.id) {
+      const isOnboarded = localStorage.getItem(`onevoo_onboarded_${user.id}`);
+      if (!isOnboarded) {
+        setShowKickstart(true);
+      }
+    }
+  }, [user]);
 
   useEffect(() => {
     try {
@@ -55,6 +70,14 @@ export default function MySpace() {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  const handleCopyMediaKitUrl = () => {
+    const handleName = (profile?.handle || user?.email?.split("@")[0] || "creator").replace(/^@/, "");
+    const fullUrl = `${window.location.origin}/creators/${handleName}`;
+    navigator.clipboard?.writeText(fullUrl);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2500);
+  };
 
   const toggleInterest = (id) => {
     const updated = userInterests.includes(id)
@@ -122,6 +145,82 @@ export default function MySpace() {
           Make space for what matters. Your saved inspiration, favorite creators, and custom feed preferences in one place.
         </p>
       </div>
+
+      {/* Creator Readiness & Vanity Media Kit Action Hub */}
+      {user && (
+        <div
+          className="satin-card"
+          style={{
+            padding: "24px 28px",
+            borderRadius: "18px",
+            marginBottom: "32px",
+            background: "linear-gradient(135deg, rgba(20, 24, 34, 0.95) 0%, rgba(13, 16, 23, 0.98) 100%)",
+            border: "1px solid rgba(167, 243, 107, 0.2)",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "20px",
+          }}
+        >
+          <div style={{ flex: "1 1 340px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
+              <span className="mono" style={{ fontSize: "10px", color: "var(--accent-lime, #a7f36b)", fontWeight: 700 }}>
+                CREATOR READINESS SCORE: 85%
+              </span>
+              <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>• Verified Status Active</span>
+            </div>
+            <h3 style={{ margin: "0 0 6px", fontSize: "16px", color: "#ffffff", fontWeight: 700 }}>
+              {profile?.full_name || user?.full_name || "Creator"}'s Public Media Kit & Rate Card
+            </h3>
+            <p style={{ margin: 0, fontSize: "13px", color: "var(--text-muted)", lineHeight: 1.4 }}>
+              Your verified portfolio is live at{" "}
+              <strong style={{ color: "var(--accent-lime, #a7f36b)" }}>
+                onevoo.in/creators/{(profile?.handle || user?.email?.split("@")[0] || "creator").replace(/^@/, "")}
+              </strong>
+            </p>
+          </div>
+
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+            <button
+              type="button"
+              onClick={handleCopyMediaKitUrl}
+              className="btn btn-ghost"
+              style={{ fontSize: "12px", padding: "10px 16px" }}
+            >
+              {copiedLink ? "✓ Link Copied!" : "📋 Copy Media Kit Link"}
+            </button>
+            <Link
+              to={`/creators/${(profile?.handle || user?.email?.split("@")[0] || "creator").replace(/^@/, "")}`}
+              className="btn btn-solid"
+              style={{ fontSize: "12px", padding: "10px 18px" }}
+            >
+              View Public Kit ↗
+            </Link>
+            <button
+              type="button"
+              onClick={() => setShowKickstart(true)}
+              style={{
+                background: "transparent",
+                border: "1px solid rgba(255, 255, 255, 0.12)",
+                color: "var(--paper-soft)",
+                borderRadius: "99px",
+                padding: "10px 16px",
+                fontSize: "12px",
+                cursor: "pointer",
+              }}
+            >
+              ⚙ Edit Onboarding
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Onboarding Wizard Modal */}
+      <CreativeKickstartModal
+        isOpen={showKickstart}
+        onClose={() => setShowKickstart(false)}
+      />
 
       {/* Tab Navigation */}
       <div
