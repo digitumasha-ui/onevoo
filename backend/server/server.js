@@ -446,6 +446,32 @@ app.post('/api/auth/clerk-sync', async (req, res) => {
     }
 
     const cleanEmail = email.toLowerCase().trim();
+
+    // Verify Clerk user authenticity via Clerk Backend API when CLERK_SECRET_KEY is configured
+    const clerkSecret = process.env.CLERK_SECRET_KEY || '';
+    const isClerkSecretConfigured =
+      (clerkSecret.startsWith('sk_test_') || clerkSecret.startsWith('sk_live_')) &&
+      !clerkSecret.includes('your_clerk_secret_key');
+
+    if (isClerkSecretConfigured) {
+      if (!clerkId) {
+        return res.status(401).json({ error: 'Clerk user ID is required for verified synchronization.' });
+      }
+      const clerkRes = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(clerkId)}`, {
+        headers: { Authorization: `Bearer ${clerkSecret}` },
+      });
+      if (!clerkRes.ok) {
+        return res.status(401).json({ error: 'Unable to verify Clerk user session.' });
+      }
+      const verifiedClerkUser = await clerkRes.json();
+      const verifiedEmails = (verifiedClerkUser.email_addresses || []).map((e) =>
+        String(e.email_address || '').toLowerCase().trim()
+      );
+      if (!verifiedEmails.includes(cleanEmail)) {
+        return res.status(403).json({ error: 'Verified Clerk email mismatch.' });
+      }
+    }
+
     const finalName = fullName?.trim() || cleanEmail.split('@')[0] || 'Creator';
     const handle = `@${finalName.toLowerCase().replace(/[^a-z0-9]/g, '.')}`;
     const finalAvatar = avatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${cleanEmail}&backgroundColor=b6e3f4,c0aede,d1d4f9`;

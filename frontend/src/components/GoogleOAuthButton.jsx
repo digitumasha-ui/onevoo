@@ -7,36 +7,63 @@ import { isClerkConfigured } from "../context/ClerkProviderWrapper";
  * Triggers Clerk Google OAuth + Gmail verification
  * ========================================================= */
 
+function ClerkGoogleOAuthButton({ text }) {
+  const clerk = useClerk();
+
+  const handleClick = (e) => {
+    e.preventDefault();
+    clerk.openSignIn({
+      appearance: {
+        variables: {
+          colorPrimary: "#A7F36B",
+          colorBackground: "#16181d",
+        },
+      },
+    });
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      style={{
+        width: "100%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "10px",
+        padding: "12px 16px",
+        borderRadius: "10px",
+        background: "var(--graphite)",
+        border: "1px solid var(--line)",
+        color: "var(--paper)",
+        fontWeight: 600,
+        fontSize: "14px",
+        cursor: "pointer",
+        transition: "all 0.2s ease",
+      }}
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#EA4335" d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.31 0 3.25 2.69 1.28 6.6l3.66 2.84C5.8 6.86 8.66 5 12 5z" />
+        <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.7 2.87c2.16-2 3.72-4.92 3.72-8.69z" />
+        <path fill="#FBBC05" d="M4.94 14.56c-.22-.66-.35-1.36-.35-2.06s.13-1.4.35-2.06L1.28 7.6C.47 9.21 0 11.05 0 13s.47 3.79 1.28 5.4l3.66-2.84z" />
+        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.7-2.87c-1.08.72-2.45 1.16-4.23 1.16-3.34 0-6.2-1.86-7.06-4.44l-3.66 2.84C3.25 21.31 7.31 24 12 24z" />
+      </svg>
+      <span>{text}</span>
+    </button>
+  );
+}
+
 export default function GoogleOAuthButton({ text = "Continue with Google" }) {
   const [showHelper, setShowHelper] = useState(false);
 
-  // Safely access useClerk only if Clerk is configured
-  let clerk = null;
-  try {
-    if (isClerkConfigured) {
-      clerk = useClerk();
-    }
-  } catch {
-    // If outside ClerkProvider or unconfigured
-    clerk = null;
+  if (isClerkConfigured) {
+    return <ClerkGoogleOAuthButton text={text} />;
   }
 
   const handleClick = (e) => {
     e.preventDefault();
-
-    if (isClerkConfigured && clerk) {
-      // Trigger Clerk's Google OAuth Sign-in Modal or redirect
-      clerk.openSignIn({
-        appearance: {
-          variables: {
-            colorPrimary: "#A7F36B",
-            colorBackground: "#16181d",
-          },
-        },
-      });
-    } else {
-      setShowHelper(true);
-    }
+    setShowHelper(true);
   };
 
   return (

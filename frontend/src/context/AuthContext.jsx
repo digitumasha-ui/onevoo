@@ -73,8 +73,8 @@ export const AuthProvider = ({ children }) => {
   };
 
   // Sync Clerk OAuth / Gmail User
-  const syncClerkUser = async ({ email, fullName, avatarUrl, clerkId, city, role }) => {
-    const data = await neonAuth.syncClerkUser({ email, fullName, avatarUrl, clerkId, city, role });
+  const syncClerkUser = async ({ email, fullName, avatarUrl, clerkId, clerkToken, city, role }) => {
+    const data = await neonAuth.syncClerkUser({ email, fullName, avatarUrl, clerkId, clerkToken, city, role });
     setUser(data.user);
     setProfile(data.profile);
     return data;
@@ -99,6 +99,7 @@ export const AuthProvider = ({ children }) => {
   // Sign Out
   const logout = async () => {
     await neonAuth.signOut();
+    window.dispatchEvent(new Event("onevoo:logout"));
     setUser(null);
     setProfile(null);
   };

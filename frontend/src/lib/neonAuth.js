@@ -224,9 +224,11 @@ export const neonAuth = {
   },
 
   // 0. Clerk OAuth / Gmail Sync
-  async syncClerkUser({ email, fullName, avatarUrl, clerkId, city, role }) {
+  async syncClerkUser({ email, fullName, avatarUrl, clerkId, clerkToken, city, role }) {
+    const headers = clerkToken ? { Authorization: `Bearer ${clerkToken}` } : {};
     const data = await this.request("/api/auth/clerk-sync", {
       method: "POST",
+      headers,
       body: JSON.stringify({ email, fullName, avatarUrl, clerkId, city, role }),
     });
 

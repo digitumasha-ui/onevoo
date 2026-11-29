@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { ClerkProvider, useUser, useClerk } from "@clerk/clerk-react";
+import { ClerkProvider, useUser, useClerk, useAuth as useClerkAuth } from "@clerk/clerk-react";
 import { dark } from "@clerk/themes";
 import { useAuth } from "./AuthContext";
 
@@ -8,17 +8,33 @@ import { useAuth } from "./AuthContext";
  * Automatic synchronization with Onevoo Database (Neon / In-Memory)
  * ========================================================= */
 
+const rawPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || "";
 export const isClerkConfigured = Boolean(
-  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY &&
-  !import.meta.env.VITE_CLERK_PUBLISHABLE_KEY.includes("your-clerk-publishable-key") &&
-  !import.meta.env.VITE_CLERK_PUBLISHABLE_KEY.includes("pk_test_placeholder")
+  rawPublishableKey &&
+  (rawPublishableKey.startsWith("pk_test_") || rawPublishableKey.startsWith("pk_live_")) &&
+  !rawPublishableKey.includes("your-clerk-publishable-key") &&
+  !rawPublishableKey.includes("your_clerk_publishable_key") &&
+  !rawPublishableKey.includes("pk_test_placeholder")
 );
 
-// Inner component that synchronizes Clerk user to Onevoo DB
+// Inner component that synchronizes Clerk user to Onevoo DB & handles logout sync
 function ClerkUserSynchronizer() {
   const { user: clerkUser, isLoaded, isSignedIn } = useUser();
+  const { getToken } = useClerkAuth();
+  const { signOut: clerkSignOut } = useClerk();
   const { user: onevooUser, syncClerkUser, isAuthenticated } = useAuth();
   const syncingRef = useRef(false);
+
+  // Sign out of Clerk when Onevoo triggers logout
+  useEffect(() => {
+    const handleOnevooLogout = () => {
+      if (isSignedIn) {
+        clerkSignOut().catch(() => {});
+      }
+    };
+    window.addEventListener("onevoo:logout", handleOnevooLogout);
+    return () => window.removeEventListener("onevoo:logout", handleOnevooLogout);
+  }, [isSignedIn, clerkSignOut]);
 
   useEffect(() => {
     if (!isLoaded || !isSignedIn || !clerkUser || syncingRef.current) return;
@@ -36,14 +52,18 @@ function ClerkUserSynchronizer() {
     const avatarUrl = clerkUser.imageUrl;
     const clerkId = clerkUser.id;
 
-    syncClerkUser({
-      email,
-      fullName,
-      avatarUrl,
-      clerkId,
-      city: 'Mumbai',
-      role: 'creator',
-    })
+    getToken()
+      .then((clerkToken) =>
+        syncClerkUser({
+          email,
+          fullName,
+          avatarUrl,
+          clerkId,
+          clerkToken,
+          city: 'Mumbai',
+          role: 'creator',
+        })
+      )
       .then((res) => {
         console.log("✅ Clerk user synchronized with Onevoo database:", res.user?.email);
       })
@@ -53,7 +73,7 @@ function ClerkUserSynchronizer() {
       .finally(() => {
         syncingRef.current = false;
       });
-  }, [isLoaded, isSignedIn, clerkUser, isAuthenticated, onevooUser, syncClerkUser]);
+  }, [isLoaded, isSignedIn, clerkUser, isAuthenticated, onevooUser, syncClerkUser, getToken]);
 
   return null;
 }
