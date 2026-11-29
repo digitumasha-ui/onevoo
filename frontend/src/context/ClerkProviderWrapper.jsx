@@ -90,10 +90,12 @@ export default function ClerkProviderWrapper({ children }) {
     <ClerkProvider
       publishableKey={publishableKey}
       appearance={{
-        baseTheme: dark,
+        theme: dark,
         variables: {
           colorPrimary: "#A7F36B",
           colorBackground: "#16181d",
+          colorForeground: "#F4F3EF",
+          colorMutedForeground: "#AEB3BF",
           colorInputBackground: "#202329",
           colorInputText: "#F4F3EF",
           colorText: "#F4F3EF",
@@ -102,9 +104,34 @@ export default function ClerkProviderWrapper({ children }) {
         },
         elements: {
           card: {
-            background: "var(--ink-surface)",
-            border: "1px solid var(--line-strong)",
+            background: "#16181d",
+            color: "#F4F3EF",
+            border: "1px solid rgba(255, 255, 255, 0.14)",
             boxShadow: "0 24px 64px -16px rgba(0,0,0,0.8)",
+          },
+          userButtonPopoverCard: {
+            background: "#16181d",
+            color: "#F4F3EF",
+            border: "1px solid rgba(255, 255, 255, 0.14)",
+          },
+          userPreviewMainIdentifier: {
+            color: "#F4F3EF",
+            fontWeight: 700,
+          },
+          userPreviewSecondaryIdentifier: {
+            color: "#AEB3BF",
+          },
+          userButtonPopoverActionButton: {
+            color: "#F4F3EF",
+            "&:hover": {
+              background: "rgba(255, 255, 255, 0.08)",
+            },
+          },
+          userButtonPopoverActionButtonText: {
+            color: "#F4F3EF",
+          },
+          userButtonPopoverActionButtonIcon: {
+            color: "#AEB3BF",
           },
           formButtonPrimary: {
             background: "var(--accent)",

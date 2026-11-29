@@ -7839,6 +7839,36 @@ button,
   color: #4b6358 !important;
 }
 
+/* Clerk Core 3 Popover & Modal High-Contrast Visibility */
+.cl-userButtonPopoverCard,
+.cl-userButtonPopoverMain {
+  background-color: #16181d !important;
+  color: #f4f3ef !important;
+}
+
+.cl-userPreviewMainIdentifier {
+  color: #f4f3ef !important;
+}
+
+.cl-userPreviewSecondaryIdentifier,
+.cl-userButtonPopoverFooter,
+.cl-userButtonPopoverFooter * {
+  color: #aeb3bf !important;
+}
+
+.cl-userButtonPopoverActionButton,
+.cl-userButtonPopoverActionButtonText {
+  color: #f4f3ef !important;
+}
+
+.cl-userButtonPopoverActionButtonIcon {
+  color: #aeb3bf !important;
+}
+
+.cl-userButtonPopoverActionButton:hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+}
+
 /* Mobile Adaptive Phone Scaling for Notification Center */
 @media (max-width: 640px) {
   .notification-backdrop {
