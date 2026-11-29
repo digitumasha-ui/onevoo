@@ -184,12 +184,12 @@ export default function BrandCollaborationDesk() {
             <span className="tech-label-mono" style={{ fontSize: "10px" }}>CAMPAIGN ENGAGEMENT & ROI</span>
             <span className="pulse-emerald-ring" style={{ width: "6px", height: "6px" }} />
           </div>
-          <div style={{ fontSize: "28px", fontWeight: 800, color: "var(--paper-soft)", fontFamily: "var(--font-display)" }}>
-            4.2M+ <span style={{ fontSize: "14px", color: "var(--text-muted)" }}>REACH</span>
+          <div style={{ fontSize: "24px", fontWeight: 800, color: "var(--paper-soft)", fontFamily: "var(--font-display)" }}>
+            {completedCount > 0 ? "Live" : "Pending"} <span style={{ fontSize: "13px", color: "var(--text-muted)" }}>TRACKING</span>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: "8px", fontSize: "10.5px" }} className="mono">
-            <span style={{ color: "var(--accent-green)" }}>Avg. Engagement: 8.4%</span>
-            <span style={{ color: "var(--text-muted)" }}>CPM: ₹142</span>
+            <span style={{ color: "var(--accent-green)" }}>{completedCount > 0 ? "Metrics Active" : "Awaiting Live Reels"}</span>
+            <span style={{ color: "var(--text-muted)" }}>Escrow Tracked</span>
           </div>
         </div>
       </div>

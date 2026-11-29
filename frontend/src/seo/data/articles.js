@@ -53,7 +53,7 @@ export const BLOG_ARTICLES = [
     author: {
       name: 'Rohan Mehra',
       role: 'Director of Video Production & Safe Zones',
-      bio: 'Commercial director with 8+ years producing 9:16 mobile campaigns for Tier-1 beauty and lifestyle consumer brands in India.',
+      bio: 'Commercial director focused on 9:16 mobile framing, natural lighting setups, and safe-zone compliance for creators in India.',
       avatar: '/onevoo-icon.webp',
       verified: true,
     },

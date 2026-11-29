@@ -591,33 +591,6 @@ export default function AuthPage() {
             </form>
           )}
 
-          {/* Quick Evaluator Access Section */}
-          {mode === "signin" && (
-            <div className="auth-demo-access">
-              <button
-                type="button"
-                onClick={handleTestLogin}
-                disabled={busy}
-                className="auth-demo-btn"
-              >
-                <span>⚡</span> 1-Click Fast Sign In as Verified Creator (@tanvi.creates)
-              </button>
-            </div>
-          )}
-
-          {mode === "admin" && (
-            <div className="auth-demo-access">
-              <button
-                type="button"
-                onClick={handleTestAdminLogin}
-                disabled={busy}
-                className="auth-demo-btn admin-demo-btn"
-              >
-                <span>🛡️</span> 1-Click Fast Sign In as Admin Operations (admin@onevoo.com)
-              </button>
-            </div>
-          )}
-
           {/* Footer Metadata */}
           <div className="auth-footer">
             <p>

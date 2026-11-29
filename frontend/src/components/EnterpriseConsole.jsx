@@ -398,7 +398,7 @@ export default function EnterpriseConsole() {
               </span>
             </div>
             <span className="mono enterprise-compliance-badge">
-              AUDIT COMPLIANCE: WCAG 4.5:1 • ISO-14064 ESG
+              PLATFORM STANDARDS: ACCESSIBLE UI • MILESTONE ESCROW
             </span>
           </div>
         </div>

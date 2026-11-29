@@ -97,9 +97,9 @@ export default function CreatorCommandCenter() {
   const [mediaKit, setMediaKit] = useState(() => {
     try {
       const saved = localStorage.getItem(`${storageKey}_mediakit`);
-      return saved ? JSON.parse(saved) : { views: "540K+", engagement: "8.4%", rateCard: "Active", niche: "Cinematic Storytelling" };
+      return saved ? JSON.parse(saved) : { views: "0", engagement: "—", rateCard: "Setup Needed", niche: "Select Niche" };
     } catch {
-      return { views: "540K+", engagement: "8.4%", rateCard: "Active", niche: "Cinematic Storytelling" };
+      return { views: "0", engagement: "—", rateCard: "Setup Needed", niche: "Select Niche" };
     }
   });
 

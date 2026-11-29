@@ -438,51 +438,6 @@ export default function CreatorVerificationHub({ onClose, onVerified }) {
                     />
                   </div>
 
-                  {/* Test Switcher / Override Controls */}
-                  <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '12px', borderRadius: '8px', marginBottom: '16px' }}>
-                    <span className="mono" style={{ fontSize: '9.5px', color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>
-                      ⚡ QUICK TEST METRIC PROFILE TIER:
-                    </span>
-                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFollowersCount(485000);
-                          setEngagementRate(4.85);
-                          handleConnectInstagram(485000);
-                        }}
-                        className="mono"
-                        style={{ padding: '4px 8px', fontSize: '9px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: '4px', cursor: 'pointer' }}
-                      >
-                        Tier-1: 485K (Eligible)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFollowersCount(3400);
-                          setEngagementRate(3.20);
-                          handleConnectInstagram(3400);
-                        }}
-                        className="mono"
-                        style={{ padding: '4px 8px', fontSize: '9px', background: 'rgba(223, 182, 64, 0.15)', color: '#dfb640', border: '1px solid rgba(223, 182, 64, 0.3)', borderRadius: '4px', cursor: 'pointer' }}
-                      >
-                        Tier-2: 3.4K (On-Hold)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFollowersCount(620);
-                          setEngagementRate(1.10);
-                          handleConnectInstagram(620);
-                        }}
-                        className="mono"
-                        style={{ padding: '4px 8px', fontSize: '9px', background: 'rgba(244, 63, 94, 0.15)', color: '#f43f5e', border: '1px solid rgba(244, 63, 94, 0.3)', borderRadius: '4px', cursor: 'pointer' }}
-                      >
-                        Tier-3: 620 ({'<'}1K Rejected)
-                      </button>
-                    </div>
-                  </div>
-
                   <button
                     type="button"
                     onClick={() => handleConnectInstagram()}
