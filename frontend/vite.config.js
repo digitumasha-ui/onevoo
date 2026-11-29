@@ -28,6 +28,21 @@ export default defineConfig(({ mode }) => {
           "import.meta.env.VITE_CLERK_PUBLISHABLE_KEY": JSON.stringify(clerkPublishableKey),
         }
       : undefined,
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes("node_modules")) return;
+            if (id.includes("@clerk")) return "clerk-vendor";
+            if (id.includes("@supabase")) return "supabase-vendor";
+            if (id.includes("@sentry")) return "sentry-vendor";
+            if (id.includes("react-dom") || id.includes("react-router") || id.includes(`${path.sep}react${path.sep}`) || id.includes("/react/")) {
+              return "react-vendor";
+            }
+          },
+        },
+      },
+    },
     server: {
       port: 5173,
       proxy: {

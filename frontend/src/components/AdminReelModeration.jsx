@@ -20,10 +20,20 @@ export default function AdminReelModeration({ isOpen = true, onClose = null }) {
 
   const videoRef = useRef(null);
 
+  const getAdminHeaders = (withJson = false) => {
+    const token = localStorage.getItem("onevoo_token");
+    const headers = {};
+    if (withJson) headers["Content-Type"] = "application/json";
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    return headers;
+  };
+
   const fetchAdminReels = async (targetFilter = filter) => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/reels/admin?status=${targetFilter}`);
+      const res = await fetch(`/api/reels/admin?status=${targetFilter}`, {
+        headers: getAdminHeaders(),
+      });
       const data = await res.json();
       if (data.reels) {
         setReels(data.reels);
@@ -52,7 +62,7 @@ export default function AdminReelModeration({ isOpen = true, onClose = null }) {
     try {
       const res = await fetch(`/api/reels/${reelId}/approve`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAdminHeaders(true),
         body: JSON.stringify({ reviewerName: user?.full_name || "Onevoo Editorial Admin" }),
       });
       const data = await res.json();
@@ -79,7 +89,7 @@ export default function AdminReelModeration({ isOpen = true, onClose = null }) {
     try {
       const res = await fetch(`/api/reels/${reelId}/reject`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAdminHeaders(true),
         body: JSON.stringify({
           reason: rejectionReason.trim() || "Vertical 9:16 safe-zone framing or brand brief compliance guidelines not met.",
           reviewerName: user?.full_name || "Onevoo Editorial Admin",
@@ -110,7 +120,7 @@ export default function AdminReelModeration({ isOpen = true, onClose = null }) {
   const handleDelete = async (reelId) => {
     if (!window.confirm("Are you sure you want to permanently delete this reel record?")) return;
     try {
-      await fetch(`/api/reels/${reelId}`, { method: "DELETE" });
+      await fetch(`/api/reels/${reelId}`, { method: "DELETE", headers: getAdminHeaders() });
       await fetchAdminReels(filter);
       if (selectedReel?.id === reelId) setSelectedReel(null);
     } catch (err) {

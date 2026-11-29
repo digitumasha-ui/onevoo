@@ -13,6 +13,7 @@ import { sql, initializeDatabase, isRealDbConfigured } from './db.js';
 import {
   uploadVideoToCloudinary,
   uploadImageToCloudinary,
+  getSignedMediaUrl,
   updateCloudinaryStoryStatus,
   deleteFromCloudinary,
   cloudinaryConfig
@@ -80,6 +81,26 @@ function resolveAuthUser(req) {
   } catch {
     return null;
   }
+}
+
+function requireAdmin(req, res, next) {
+  const authUser = resolveAuthUser(req);
+  if (!authUser || authUser.role !== 'admin') {
+    return res.status(403).json({ error: 'Administrator authentication required.' });
+  }
+  req.authUser = authUser;
+  next();
+}
+
+function hydrateSignedReelUrls(reel) {
+  if (!reel) return reel;
+  if (reel.cloudinary_public_id && !String(reel.cloudinary_public_id).startsWith('reel_local_')) {
+    const freshVideoUrl = getSignedMediaUrl(reel.cloudinary_public_id, 'video', 'authenticated');
+    if (freshVideoUrl) {
+      return { ...reel, video_url: freshVideoUrl };
+    }
+  }
+  return reel;
 }
 
 // AES-256-GCM Cryptographic Security Layer for Sensitive Data (PAN, Bank Account, Aadhaar)
@@ -2327,7 +2348,7 @@ app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { n
 app.get('/api/reels/approved', async (_req, res) => {
   try {
     if (!isRealDbConfigured) {
-      const approved = IN_MEMORY_REELS.filter(r => r.status === 'APPROVED');
+      const approved = IN_MEMORY_REELS.filter(r => r.status === 'APPROVED').map(hydrateSignedReelUrls);
       return res.json({ reels: approved, total: approved.length });
     }
 
@@ -2336,7 +2357,8 @@ app.get('/api/reels/approved', async (_req, res) => {
       WHERE status = 'APPROVED'
       ORDER BY reviewed_at DESC NULLS LAST, created_at DESC;
     `;
-    res.json({ reels, total: reels.length });
+    const hydrated = reels.map(hydrateSignedReelUrls);
+    res.json({ reels: hydrated, total: hydrated.length });
   } catch (err) {
     console.error('Fetch approved reels error:', err);
     res.status(500).json({ error: err.message });
@@ -2344,7 +2366,7 @@ app.get('/api/reels/approved', async (_req, res) => {
 });
 
 // 3. Admin Moderation Desk: Fetch all reel submissions with filters
-app.get('/api/reels/admin', async (req, res) => {
+app.get('/api/reels/admin', requireAdmin, async (req, res) => {
   try {
     const { status = 'ALL' } = req.query;
 
@@ -2357,7 +2379,7 @@ app.get('/api/reels/admin', async (req, res) => {
       const approved = IN_MEMORY_REELS.filter(r => r.status === 'APPROVED').length;
       const rejected = IN_MEMORY_REELS.filter(r => r.status === 'REJECTED').length;
       return res.json({
-        reels: filtered,
+        reels: filtered.map(hydrateSignedReelUrls),
         counts: {
           total: filtered.length,
           pending,
@@ -2386,7 +2408,7 @@ app.get('/api/reels/admin', async (req, res) => {
     const rejectedCount = await sql`SELECT COUNT(*)::int as count FROM reel_submissions WHERE status = 'REJECTED';`;
 
     res.json({
-      reels,
+      reels: reels.map(hydrateSignedReelUrls),
       counts: {
         total: reels.length,
         pending: pendingCount[0]?.count || 0,
@@ -2401,7 +2423,7 @@ app.get('/api/reels/admin', async (req, res) => {
 });
 
 // 4. Admin Action: Approve Reel for Creator Stories & Hits
-app.post('/api/reels/:id/approve', async (req, res) => {
+app.post('/api/reels/:id/approve', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const { reviewerName = 'Onevoo Editorial Team' } = req.body;
@@ -2498,7 +2520,7 @@ app.post('/api/reels/:id/approve', async (req, res) => {
 });
 
 // 5. Admin Action: Discard / Reject Reel with Notification
-app.post('/api/reels/:id/reject', async (req, res) => {
+app.post('/api/reels/:id/reject', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const {
@@ -2659,7 +2681,7 @@ app.get('/api/reels/my-submissions', async (req, res) => {
     if (!isRealDbConfigured) {
       const submissions = IN_MEMORY_REELS.filter(
         (r) => r.creator_email && r.creator_email.toLowerCase().trim() === targetEmail
-      );
+      ).map(hydrateSignedReelUrls);
       return res.json({ submissions });
     }
 
@@ -2668,7 +2690,7 @@ app.get('/api/reels/my-submissions', async (req, res) => {
       WHERE creator_email = ${targetEmail}
       ORDER BY created_at DESC;
     `;
-    res.json({ submissions });
+    res.json({ submissions: submissions.map(hydrateSignedReelUrls) });
   } catch (err) {
     console.error('Fetch my submissions error:', err);
     res.status(500).json({ error: err.message });
@@ -3575,7 +3597,7 @@ app.post('/api/kyc/submit', async (req, res) => {
 });
 
 // 4. Admin Verification Queue (Fetch Pending Submissions)
-app.get('/api/kyc/admin/queue', async (req, res) => {
+app.get('/api/kyc/admin/queue', requireAdmin, async (req, res) => {
   try {
     const { status = 'ALL' } = req.query;
     let query;
@@ -3616,7 +3638,7 @@ app.get('/api/kyc/admin/queue', async (req, res) => {
 });
 
 // 5. Admin Action: Approve Creator Verification & Unlock Escrow
-app.post('/api/kyc/admin/approve', async (req, res) => {
+app.post('/api/kyc/admin/approve', requireAdmin, async (req, res) => {
   try {
     const { id, reviewerName = 'Onevoo Compliance Master' } = req.body;
 
@@ -3683,7 +3705,7 @@ app.post('/api/kyc/admin/approve', async (req, res) => {
 });
 
 // 6. Admin Action: Reject Creator Verification with Remediation Notes
-app.post('/api/kyc/admin/reject', async (req, res) => {
+app.post('/api/kyc/admin/reject', requireAdmin, async (req, res) => {
   try {
     const { id, reason = 'Aadhaar name does not match PAN registry record.', reviewerName = 'Onevoo Compliance Master' } = req.body;
 
@@ -3787,16 +3809,16 @@ function escapeXml(str = '') {
 
 async function getApprovedPublicVideos() {
   if (!isRealDbConfigured) {
-    return IN_MEMORY_REELS.filter((r) => r.status === 'APPROVED').map(toPublicVideo);
+    return IN_MEMORY_REELS.filter((r) => r.status === 'APPROVED').map(hydrateSignedReelUrls).map(toPublicVideo);
   }
   try {
     const rows = await sql`
-      SELECT id, creator_name, creator_handle, creator_avatar, city, brand_name, title, caption, video_url, thumbnail_url, views_count, reviewed_at, created_at
+      SELECT id, creator_name, creator_handle, creator_avatar, city, brand_name, title, caption, video_url, cloudinary_public_id, thumbnail_url, views_count, reviewed_at, created_at
       FROM reel_submissions
       WHERE status = 'APPROVED'
       ORDER BY reviewed_at DESC NULLS LAST, created_at DESC;
     `;
-    return rows.map(toPublicVideo);
+    return rows.map(hydrateSignedReelUrls).map(toPublicVideo);
   } catch {
     return IN_MEMORY_REELS.filter((r) => r.status === 'APPROVED').map(toPublicVideo);
   }

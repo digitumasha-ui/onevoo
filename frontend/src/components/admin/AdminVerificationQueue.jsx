@@ -9,10 +9,18 @@ export default function AdminVerificationQueue() {
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('Aadhaar name does not match PAN registry record.');
 
+  const getAdminHeaders = (withJson = false) => {
+    const token = localStorage.getItem('onevoo_token');
+    const headers = {};
+    if (withJson) headers['Content-Type'] = 'application/json';
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    return headers;
+  };
+
   const fetchQueue = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/kyc/admin/queue');
+      const res = await fetch('/api/kyc/admin/queue', { headers: getAdminHeaders() });
       const data = await res.json();
       if (data.queue) {
         setQueue(data.queue);
@@ -36,7 +44,7 @@ export default function AdminVerificationQueue() {
     try {
       const res = await fetch('/api/kyc/admin/approve', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(true),
         body: JSON.stringify({ id, reviewerName: 'Onevoo Compliance Master' }),
       });
       const data = await res.json();
@@ -59,7 +67,7 @@ export default function AdminVerificationQueue() {
     try {
       const res = await fetch('/api/kyc/admin/reject', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAdminHeaders(true),
         body: JSON.stringify({ id, reason: rejectionReason, reviewerName: 'Onevoo Compliance Master' }),
       });
       const data = await res.json();
