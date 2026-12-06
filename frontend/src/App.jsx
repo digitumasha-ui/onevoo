@@ -30,7 +30,7 @@ const AboutPage = lazy(() => import('./components/public/AboutPage'));
 const PressPage = lazy(() => import('./components/public/PressPage'));
 const ContactPage = lazy(() => import('./components/public/ContactPage'));
 const MySpace = lazy(() => import('./components/viewer/MySpace'));
-import OnboardingModal from './components/onboarding/OnboardingModal';
+const OnboardingModal = lazy(() => import('./components/onboarding/OnboardingModal'));
 import PostSignupOnboardingModal from './components/onboarding/PostSignupOnboardingModal';
 import PwaInstallBanner from './components/pwa/PwaInstallBanner';
 import Onevoo3DLoader from './components/Onevoo3DLoader';
@@ -114,7 +114,11 @@ function App() {
                 <a href="#main-content" className="skip-to-main">Skip to main content</a>
                 <ScrollToTop />
                 <RouteAnalyticsTracker />
-                <OnboardingModal isOpen={showOnboarding} onClose={() => setShowOnboarding(false)} />
+                {showOnboarding && (
+                  <Suspense fallback={null}>
+                    <OnboardingModal isOpen={showOnboarding} onClose={() => setShowOnboarding(false)} />
+                  </Suspense>
+                )}
                 <CoreAppShell>
                   <Navbar />
                   <div className="wv-root" style={{ flex: 1 }}>

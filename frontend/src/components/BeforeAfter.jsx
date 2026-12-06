@@ -775,6 +775,7 @@ function UploadPanel() {
                 loop
                 muted
                 playsInline
+                preload="metadata"
                 style={{ width: "100%", height: "100%", objectFit: "cover" }}
               />
 

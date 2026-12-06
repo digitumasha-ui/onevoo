@@ -19,7 +19,7 @@ export default function Navbar() {
 
   return (
     <>
-      <nav className="nav" style={{ backdropFilter: 'blur(28px)', WebkitBackdropFilter: 'blur(28px)' }}>
+      <nav className="nav" style={{ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', transform: 'translateZ(0)' }}>
         <Link to="/" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
           <Logo size="medium" />
         </Link>

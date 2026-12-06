@@ -15,9 +15,12 @@ export default function GlowingBallsBackground() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let animationFrameId;
+    let animationFrameId = 0;
+    let isInViewport = true;
+    let isPageVisible = typeof document !== "undefined" ? !document.hidden : true;
     let width = 0;
     let height = 0;
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     // Palette of glowing ball hues
     const GLOW_COLORS = [
@@ -38,14 +41,14 @@ export default function GlowingBallsBackground() {
         width: window.innerWidth,
         height: window.innerHeight,
       };
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       width = rect.width;
       height = rect.height;
       canvas.width = width * dpr;
       canvas.height = height * dpr;
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
-      ctx.scale(dpr, dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
     const initBalls = () => {
@@ -102,12 +105,21 @@ export default function GlowingBallsBackground() {
     window.addEventListener("resize", handleResize);
 
     let lastTime = 0;
+    const FRAME_INTERVAL_MS = 32; // ~30fps smooth ambient motion with minimal CPU/GPU cost
 
     const render = (time) => {
-      ctx.clearRect(0, 0, width, height);
+      if (!isInViewport || !isPageVisible) {
+        animationFrameId = 0;
+        return;
+      }
 
-      // Check reduced motion preference
-      const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (lastTime && time - lastTime < FRAME_INTERVAL_MS) {
+        animationFrameId = requestAnimationFrame(render);
+        return;
+      }
+      lastTime = time;
+
+      ctx.clearRect(0, 0, width, height);
 
       for (let i = 0; i < balls.length; i++) {
         const ball = balls[i];
@@ -142,40 +154,76 @@ export default function GlowingBallsBackground() {
 
         const { r, g, b } = ball.color;
 
-        ctx.save();
-        // High intensity luminous glow shadow
-        ctx.shadowBlur = ball.glowRadius;
-        ctx.shadowColor = `rgba(${r}, ${g}, ${b}, ${ball.alpha * 0.9})`;
-
-        // Multi-stop radial gradient for 3D glowing sphere look
+        // Multi-stop radial gradient for soft glowing sphere without expensive ctx.shadowBlur
+        const drawRadius = ball.currentRadius * 2.2;
         const grad = ctx.createRadialGradient(
           ball.x - ball.currentRadius * 0.25,
           ball.y - ball.currentRadius * 0.25,
           0,
           ball.x,
           ball.y,
-          ball.currentRadius * 1.5
+          drawRadius
         );
         grad.addColorStop(0, `rgba(255, 255, 255, ${ball.alpha})`);
-        grad.addColorStop(0.25, `rgba(${r}, ${g}, ${b}, ${ball.alpha * 0.95})`);
-        grad.addColorStop(0.7, `rgba(${r}, ${g}, ${b}, ${ball.alpha * 0.35})`);
+        grad.addColorStop(0.22, `rgba(${r}, ${g}, ${b}, ${ball.alpha * 0.9})`);
+        grad.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, ${ball.alpha * 0.25})`);
         grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
 
         ctx.beginPath();
-        ctx.arc(ball.x, ball.y, ball.currentRadius, 0, Math.PI * 2);
+        ctx.arc(ball.x, ball.y, drawRadius, 0, Math.PI * 2);
         ctx.fillStyle = grad;
         ctx.fill();
-
-        ctx.restore();
       }
 
-      animationFrameId = requestAnimationFrame(render);
+      if (!prefersReducedMotion) {
+        animationFrameId = requestAnimationFrame(render);
+      } else {
+        animationFrameId = 0;
+      }
     };
 
-    animationFrameId = requestAnimationFrame(render);
+    const startLoop = () => {
+      if (!animationFrameId && isInViewport && isPageVisible) {
+        lastTime = 0;
+        animationFrameId = requestAnimationFrame(render);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      isPageVisible = !document.hidden;
+      if (isPageVisible) {
+        startLoop();
+      } else if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = 0;
+      }
+    };
+
+    let observer = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          isInViewport = Boolean(entry?.isIntersecting);
+          if (isInViewport) {
+            startLoop();
+          } else if (animationFrameId) {
+            cancelAnimationFrame(animationFrameId);
+            animationFrameId = 0;
+          }
+        },
+        { rootMargin: "100px" }
+      );
+      observer.observe(canvas);
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    startLoop();
 
     return () => {
-      cancelAnimationFrame(animationFrameId);
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      if (observer) observer.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("resize", handleResize);
     };
   }, []);

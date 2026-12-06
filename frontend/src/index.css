@@ -5396,33 +5396,40 @@ h2 em:hover {
   overflow: hidden;
   pointer-events: none;
   z-index: 0;
+  contain: strict;
 }
 
 .glow-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(140px);
-  opacity: 0.35;
-  mix-blend-mode: screen;
+  opacity: 0.45;
   will-change: transform;
+  transform: translateZ(0);
 }
 
 .orb-violet {
-  width: 520px;
-  height: 520px;
-  background: var(--accent-purple);
-  top: -10%;
-  left: 5%;
-  animation: drift-slow 22s infinite ease-in-out;
+  width: 680px;
+  height: 680px;
+  background: radial-gradient(circle, rgba(112, 37, 225, 0.34) 0%, rgba(112, 37, 225, 0.1) 42%, transparent 72%);
+  top: -12%;
+  left: 2%;
+  animation: drift-slow 24s infinite ease-in-out;
 }
 
 .orb-cyan {
-  width: 620px;
-  height: 620px;
-  background: var(--accent-cyan);
-  bottom: -15%;
-  right: 5%;
-  animation: drift-reverse 26s infinite ease-in-out;
+  width: 760px;
+  height: 760px;
+  background: radial-gradient(circle, rgba(10, 165, 190, 0.28) 0%, rgba(10, 165, 190, 0.08) 42%, transparent 72%);
+  bottom: -18%;
+  right: 2%;
+  animation: drift-reverse 28s infinite ease-in-out;
+}
+
+@supports (content-visibility: auto) {
+  .sec {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 560px;
+  }
 }
 
 @keyframes drift-slow {
@@ -6121,11 +6128,11 @@ h2 em:hover {
 
 .glow-orb {
   position: absolute;
-  width: 600px;
-  height: 600px;
+  width: 720px;
+  height: 720px;
   border-radius: 50%;
-  filter: blur(140px);
   pointer-events: none;
+  transform: translateZ(0);
 }
 
 .orb-violet {
