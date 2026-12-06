@@ -1,5 +1,7 @@
 # Onevoo Platform — Development Guide
 
+npm --prefix onevoo-main run dev
+
 ## Prerequisites
 1. Copy `.env.example` to `.env` in the root folder:
    ```bash

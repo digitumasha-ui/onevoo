@@ -33,6 +33,7 @@ const MySpace = lazy(() => import('./components/viewer/MySpace'));
 import OnboardingModal from './components/onboarding/OnboardingModal';
 import PostSignupOnboardingModal from './components/onboarding/PostSignupOnboardingModal';
 import PwaInstallBanner from './components/pwa/PwaInstallBanner';
+import Onevoo3DLoader from './components/Onevoo3DLoader';
 
 // Lazy load auxiliary pages & Enterprise Studio Modules
 const CreativeOSStudio = lazy(() => import('./components/Studio/CreativeOSStudio'));
@@ -117,12 +118,7 @@ function App() {
                 <CoreAppShell>
                   <Navbar />
                   <div className="wv-root" style={{ flex: 1 }}>
-                    <Suspense fallback={
-                      <div className="page-loader">
-                        <div className="page-loader-spinner"></div>
-                        <div className="mono">Loading Onevoo Creative OS...</div>
-                      </div>
-                    }>
+                    <Suspense fallback={<Onevoo3DLoader label="Loading Onevoo Creative OS..." />}>
                       <Routes>
                         {/* Public Indexable Routes */}
                         <Route path="/" element={<Home />} />

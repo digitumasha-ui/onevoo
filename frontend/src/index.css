@@ -8671,3 +8671,329 @@ button,
     transform: translate(-50%, -50%) scale(1.5);
   }
 }
+
+/* =========================================================
+ * ONEVOO 3D LOGO LOADING ANIMATION (Phones, Tablets & Laptops)
+ * ========================================================= */
+.onevoo-3d-loader {
+  --onevoo-stage-size: clamp(112px, 22vw, 158px);
+  --onevoo-coin-size: clamp(58px, 12vw, 84px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2.5vw, 22px);
+  padding: clamp(24px, 5vw, 48px) 16px;
+  min-height: 44vh;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-align: center;
+}
+
+.onevoo-3d-loader--fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 999998;
+  min-height: 100dvh;
+  background: radial-gradient(circle at 50% 42%, rgba(112, 37, 225, 0.22), #090a0f 70%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  animation: onevoo3dFadeIn 0.25s ease;
+}
+
+[data-theme="light"] .onevoo-3d-loader--fullscreen {
+  background: radial-gradient(circle at 50% 42%, rgba(167, 243, 107, 0.24), #fbf9f4 72%);
+}
+
+.onevoo-3d-loader--compact {
+  --onevoo-stage-size: clamp(64px, 14vw, 84px);
+  --onevoo-coin-size: clamp(36px, 8vw, 48px);
+  min-height: auto;
+  padding: 12px;
+  gap: 8px;
+}
+
+.onevoo-3d-stage {
+  position: relative;
+  width: var(--onevoo-stage-size);
+  height: var(--onevoo-stage-size);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1100px;
+  transform-style: preserve-3d;
+}
+
+.onevoo-3d-glow {
+  position: absolute;
+  inset: 10%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(167, 243, 107, 0.32) 0%, rgba(112, 37, 225, 0.26) 48%, transparent 74%);
+  filter: blur(18px);
+  animation: onevoo3dPulseGlow 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.onevoo-3d-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  transform-style: preserve-3d;
+}
+
+.onevoo-3d-ring--outer {
+  border: 2px solid transparent;
+  border-top-color: #a7f36b;
+  border-right-color: rgba(167, 243, 107, 0.35);
+  box-shadow: 0 0 18px rgba(167, 243, 107, 0.25);
+  animation: onevoo3dOrbitOuter 2.4s linear infinite;
+}
+
+.onevoo-3d-ring--inner {
+  inset: 11%;
+  border: 2px solid transparent;
+  border-bottom-color: #dfb640;
+  border-left-color: rgba(139, 92, 246, 0.65);
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.28);
+  animation: onevoo3dOrbitInner 1.9s linear infinite;
+}
+
+.onevoo-3d-coin {
+  position: relative;
+  width: var(--onevoo-coin-size);
+  height: var(--onevoo-coin-size);
+  transform-style: preserve-3d;
+  animation: onevoo3dSpinFloat 3.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.onevoo-3d-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 22%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background: linear-gradient(145deg, rgba(28, 30, 38, 0.96), rgba(14, 15, 21, 0.98));
+  border: 1.5px solid rgba(167, 243, 107, 0.45);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.55),
+    inset 0 1px 1px rgba(255, 255, 255, 0.22),
+    0 0 24px rgba(112, 37, 225, 0.35);
+  padding: 16%;
+  box-sizing: border-box;
+}
+
+[data-theme="light"] .onevoo-3d-face {
+  background: linear-gradient(145deg, #ffffff, #f3efe4);
+  border-color: rgba(23, 56, 45, 0.25);
+  box-shadow:
+    0 12px 28px rgba(23, 56, 45, 0.18),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9);
+}
+
+.onevoo-3d-face--front {
+  transform: translateZ(6px);
+}
+
+.onevoo-3d-face--back {
+  transform: rotateY(180deg) translateZ(6px);
+  border-color: rgba(223, 182, 64, 0.5);
+}
+
+.onevoo-3d-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  border-radius: 14%;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+}
+
+.onevoo-3d-sheen {
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 65%
+  );
+  transform: translateX(-100%);
+  animation: onevoo3dSheen 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.onevoo-3d-shadow {
+  position: absolute;
+  bottom: -14%;
+  width: 62%;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55) 0%, transparent 72%);
+  filter: blur(4px);
+  animation: onevoo3dShadowPulse 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.onevoo-3d-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(260px, 84vw);
+}
+
+.onevoo-3d-wordmark {
+  height: clamp(22px, 4vw, 28px);
+  width: auto;
+  object-fit: contain;
+  opacity: 0.95;
+}
+
+[data-theme="light"] .onevoo-3d-wordmark {
+  filter: invert(1) contrast(1.1);
+}
+
+.onevoo-3d-progress-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  position: relative;
+}
+
+[data-theme="light"] .onevoo-3d-progress-track {
+  background: rgba(23, 56, 45, 0.12);
+}
+
+.onevoo-3d-progress-bar {
+  width: 45%;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #7025e1, #a7f36b, #dfb640);
+  animation: onevoo3dProgressSlide 1.35s ease-in-out infinite;
+}
+
+.onevoo-3d-label {
+  font-size: clamp(10px, 2.2vw, 11.5px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted, #94a3b8);
+}
+
+@keyframes onevoo3dSpinFloat {
+  0% {
+    transform: translateY(0px) rotateX(10deg) rotateY(0deg);
+  }
+  25% {
+    transform: translateY(-7px) rotateX(-8deg) rotateY(90deg);
+  }
+  50% {
+    transform: translateY(0px) rotateX(10deg) rotateY(180deg);
+  }
+  75% {
+    transform: translateY(-7px) rotateX(-8deg) rotateY(270deg);
+  }
+  100% {
+    transform: translateY(0px) rotateX(10deg) rotateY(360deg);
+  }
+}
+
+@keyframes onevoo3dOrbitOuter {
+  0% {
+    transform: rotateX(68deg) rotateY(-18deg) rotateZ(0deg);
+  }
+  100% {
+    transform: rotateX(68deg) rotateY(-18deg) rotateZ(360deg);
+  }
+}
+
+@keyframes onevoo3dOrbitInner {
+  0% {
+    transform: rotateX(-58deg) rotateY(24deg) rotateZ(360deg);
+  }
+  100% {
+    transform: rotateX(-58deg) rotateY(24deg) rotateZ(0deg);
+  }
+}
+
+@keyframes onevoo3dPulseGlow {
+  0%, 100% {
+    opacity: 0.65;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes onevoo3dShadowPulse {
+  0%, 50%, 100% {
+    transform: scaleX(1);
+    opacity: 0.55;
+  }
+  25%, 75% {
+    transform: scaleX(0.76);
+    opacity: 0.3;
+  }
+}
+
+@keyframes onevoo3dSheen {
+  0% {
+    transform: translateX(-120%);
+  }
+  60%, 100% {
+    transform: translateX(140%);
+  }
+}
+
+@keyframes onevoo3dProgressSlide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(240%);
+  }
+}
+
+@keyframes onevoo3dFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Tablet & Mobile Fine-Tuning */
+@media (max-width: 768px) {
+  .onevoo-3d-loader {
+    min-height: 36vh;
+  }
+}
+
+@media (max-width: 480px) {
+  .onevoo-3d-loader {
+    min-height: 32vh;
+    padding: 20px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onevoo-3d-coin,
+  .onevoo-3d-ring--outer,
+  .onevoo-3d-ring--inner,
+  .onevoo-3d-glow,
+  .onevoo-3d-sheen,
+  .onevoo-3d-shadow,
+  .onevoo-3d-progress-bar {
+    animation: none !important;
+  }
+}

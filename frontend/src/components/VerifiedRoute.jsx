@@ -1,19 +1,13 @@
 import React from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import Onevoo3DLoader from "./Onevoo3DLoader";
 
 export default function VerifiedRoute({ children, allowedRoles }) {
   const { user, profile, loading, isAuthenticated } = useAuth();
 
   if (loading) {
-    return (
-      <div className="auth-gate mono" style={{ minHeight: "70vh", display: "grid", placeItems: "center" }}>
-        <div style={{ textAlign: "center" }}>
-          <div className="page-loader-spinner" style={{ margin: "0 auto 16px" }} />
-          <span style={{ color: "var(--accent-gold)" }}>Verifying Onevoo Role Credentials & Escrow Node…</span>
-        </div>
-      </div>
-    );
+    return <Onevoo3DLoader label="Verifying Onevoo Role Credentials & Escrow Node..." />;
   }
 
   // Not signed in
