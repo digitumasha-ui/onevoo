@@ -24,6 +24,7 @@ import {
   sendVerificationCodeEmail,
   sendContactInquiryNotification,
   sendBookingConfirmationEmail,
+  sendOwnerReelSubmissionNotification,
   verifyEmailConnection
 } from './emailService.js';
 import {
@@ -2253,10 +2254,128 @@ const IN_MEMORY_REELS = [
 
 const IN_MEMORY_NOTIFICATIONS = [];
 
-// 1. Upload Brand Shoot Reel Video & Custom Thumbnail (Profile-Scoped Authenticated Cloudinary CDN + Neon Postgres Staging)
+const MAX_REEL_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB max per reel/story
+const MAX_THUMB_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB max per thumbnail
+const MAX_REELS_PER_USER = 3; // Per-creator showcase upload quota
+
+async function getCreatorReelEligibility(authUser) {
+  if (!authUser?.email) {
+    return {
+      authenticated: false,
+      profileComplete: false,
+      identityVerified: false,
+      kycStatus: 'NOT_SIGNED_IN',
+      usedReels: 0,
+      maxReels: MAX_REELS_PER_USER,
+      remainingReels: 0,
+      maxFileSizeMb: 50,
+      canUpload: false,
+    };
+  }
+
+  const cleanEmail = authUser.email.toLowerCase().trim();
+  const isAdmin = authUser.role === 'admin';
+  let userRow = null;
+  let profileRow = null;
+  let kycStatus = isAdmin ? 'VERIFIED' : 'NOT_LINKED';
+  let usedReels = 0;
+
+  if (!isRealDbConfigured) {
+    const entry = findFallbackUser(cleanEmail);
+    userRow = entry?.user || null;
+    profileRow = entry?.profile || null;
+    usedReels = IN_MEMORY_REELS.filter(
+      (r) => r.creator_email?.toLowerCase().trim() === cleanEmail && r.status !== 'REJECTED'
+    ).length;
+    if (isAdmin) kycStatus = 'VERIFIED';
+  } else {
+    try {
+      const users = await sql`SELECT id, email, full_name, role, verification_status, city FROM users WHERE email = ${cleanEmail} LIMIT 1;`;
+      userRow = users[0] || null;
+      const profiles = await sql`SELECT id, handle, city, niche, verification_status FROM profiles WHERE email = ${cleanEmail} LIMIT 1;`;
+      profileRow = profiles[0] || null;
+      const verifications = await sql`SELECT status FROM creator_verifications WHERE creator_email = ${cleanEmail} ORDER BY updated_at DESC LIMIT 1;`;
+      if (verifications[0]?.status) {
+        kycStatus = verifications[0].status;
+      }
+      const counts = await sql`
+        SELECT COUNT(*)::int AS count
+        FROM reel_submissions
+        WHERE creator_email = ${cleanEmail} AND status <> 'REJECTED';
+      `;
+      usedReels = counts[0]?.count || 0;
+    } catch (err) {
+      console.warn('Eligibility check DB fallback:', err.message);
+    }
+  }
+
+  const profileComplete = Boolean(
+    userRow?.full_name &&
+    (profileRow?.handle || userRow?.email) &&
+    (profileRow?.city || userRow?.city)
+  );
+  const identityVerified = isAdmin || kycStatus === 'VERIFIED';
+  const remainingReels = Math.max(0, MAX_REELS_PER_USER - usedReels);
+  const canUpload = Boolean(profileComplete && identityVerified && remainingReels > 0);
+
+  return {
+    authenticated: true,
+    profileComplete,
+    identityVerified,
+    kycStatus,
+    usedReels,
+    maxReels: MAX_REELS_PER_USER,
+    remainingReels,
+    maxFileSizeMb: 50,
+    canUpload,
+  };
+}
+
+// 0. Check Creator Reel Upload Eligibility, Identity Verification & Quota
+app.get('/api/reels/eligibility', async (req, res) => {
+  try {
+    const authUser = resolveAuthUser(req);
+    const eligibility = await getCreatorReelEligibility(authUser);
+    res.json({ success: true, ...eligibility });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 1. Upload Brand Shoot Reel Video & Custom Thumbnail (Identity-Gated + Quota + Profile-Scoped Cloudinary + Owner Email)
 app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { name: 'thumbnail', maxCount: 1 }]), async (req, res) => {
   try {
     const authUser = resolveAuthUser(req);
+    if (!authUser?.email) {
+      return res.status(401).json({
+        code: 'AUTH_REQUIRED',
+        error: 'Please sign in or register an account before uploading reels.',
+      });
+    }
+
+    const eligibility = await getCreatorReelEligibility(authUser);
+    if (!eligibility.profileComplete) {
+      return res.status(403).json({
+        code: 'PROFILE_INCOMPLETE',
+        error: 'Please complete your creator profile (name, handle, and city) before uploading reels.',
+        eligibility,
+      });
+    }
+    if (!eligibility.identityVerified) {
+      return res.status(403).json({
+        code: 'IDENTITY_UNVERIFIED',
+        error: 'Identity verification (KYC) is required before uploading reels to the Creator Showcase.',
+        eligibility,
+      });
+    }
+    if (eligibility.remainingReels <= 0) {
+      return res.status(429).json({
+        code: 'QUOTA_EXCEEDED',
+        error: `Upload quota reached (${eligibility.usedReels}/${eligibility.maxReels} reels). Remove an existing reel or contact Onevoo Admin.`,
+        eligibility,
+      });
+    }
+
     const {
       brandName = 'Brand Partner',
       title = 'Creator Story',
@@ -2265,22 +2384,15 @@ app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { n
       payoutDisplay = 'Escrow Protected',
       creatorName = '',
       creatorHandle = '',
-      creatorEmail = '',
       creatorAvatar = '/onevoo-icon.webp',
-      userId: bodyUserId = null,
       existingVideoUrl = null,
       customThumbnailUrl = null,
       thumbnailUrl: inputThumbnailUrl = null,
     } = req.body;
 
-    // Bind identity to verified JWT user when present, otherwise require explicit profile email
-    const resolvedUserId = authUser?.id || bodyUserId || null;
-    const resolvedEmail = (authUser?.email || creatorEmail || '').toLowerCase().trim();
-    if (!resolvedEmail) {
-      return res.status(401).json({ error: 'Authenticated creator profile email is required to upload stories.' });
-    }
-
-    const resolvedName = (creatorName || authUser?.full_name || resolvedEmail.split('@')[0]).trim();
+    const resolvedUserId = authUser.userId || authUser.id || null;
+    const resolvedEmail = authUser.email.toLowerCase().trim();
+    const resolvedName = (creatorName || authUser.full_name || resolvedEmail.split('@')[0]).trim();
     const resolvedHandle = (creatorHandle || resolvedEmail.split('@')[0]).replace(/^@/, '').trim();
 
     const videoFile = req.files?.video?.[0] || req.file;
@@ -2289,13 +2401,26 @@ app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { n
     if (videoFile && !String(videoFile.mimetype || '').startsWith('video/')) {
       return res.status(400).json({ error: 'Invalid story file type. Only video files are allowed.' });
     }
+    if (videoFile && videoFile.size > MAX_REEL_FILE_SIZE_BYTES) {
+      return res.status(413).json({
+        code: 'FILE_TOO_LARGE',
+        error: `Video file (${(videoFile.size / (1024 * 1024)).toFixed(1)} MB) exceeds the 50 MB upload limit.`,
+      });
+    }
     if (thumbnailFile && !String(thumbnailFile.mimetype || '').startsWith('image/')) {
       return res.status(400).json({ error: 'Invalid thumbnail file type. Only image files are allowed.' });
+    }
+    if (thumbnailFile && thumbnailFile.size > MAX_THUMB_FILE_SIZE_BYTES) {
+      return res.status(413).json({
+        code: 'FILE_TOO_LARGE',
+        error: 'Custom thumbnail exceeds the 5 MB image limit.',
+      });
     }
 
     let videoUrl = existingVideoUrl;
     let thumbnailUrl = customThumbnailUrl || inputThumbnailUrl || null;
     let publicId = null;
+    let profileFolder = null;
 
     // Upload video buffer to user-profile-isolated Cloudinary folder with authenticated delivery
     if (videoFile) {
@@ -2313,7 +2438,8 @@ app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { n
         thumbnailUrl = uploadResult.thumbnailUrl;
       }
       publicId = uploadResult.publicId;
-      console.log(`☁️ Cloudinary story secured under ${uploadResult.profileFolder || 'profile'}: ${publicId}`);
+      profileFolder = uploadResult.profileFolder || null;
+      console.log(`☁️ Cloudinary story secured under ${profileFolder || 'profile'}: ${publicId}`);
     } else if (!videoUrl) {
       return res.status(400).json({ error: 'Please select a video file to upload.' });
     }
@@ -2442,10 +2568,37 @@ app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { n
       `;
     }
 
+    // Notify platform owner with full submission & Cloudinary documentation
+    const usedAfterUpload = eligibility.usedReels + 1;
+    sendOwnerReelSubmissionNotification({
+      submissionId: reel.id,
+      creatorName: resolvedName,
+      creatorHandle: cleanHandle,
+      creatorEmail: resolvedEmail,
+      userId: resolvedUserId,
+      city: city.trim(),
+      title: title.trim(),
+      brandName: brandName.trim(),
+      caption: caption.trim(),
+      payoutDisplay: payoutDisplay.trim(),
+      fileSizeMb: videoFile ? (videoFile.size / (1024 * 1024)).toFixed(2) : null,
+      cloudinaryPublicId: publicId,
+      profileFolder,
+      usedQuota: usedAfterUpload,
+      maxQuota: MAX_REELS_PER_USER,
+    }).catch((mailErr) => {
+      console.warn('[Owner Reel Notification] Email dispatch notice:', mailErr.message);
+    });
+
     res.status(201).json({
       success: true,
       reel,
-      message: 'Reel staged and uploaded to Cloudinary CDN! Queued for Onevoo Admin review.'
+      quota: {
+        usedReels: usedAfterUpload,
+        maxReels: MAX_REELS_PER_USER,
+        remainingReels: Math.max(0, MAX_REELS_PER_USER - usedAfterUpload),
+      },
+      message: 'Reel secured in Cloudinary & owner notified for approval!'
     });
   } catch (err) {
     console.error('Reel upload error:', err);

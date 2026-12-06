@@ -438,3 +438,71 @@ export async function sendBookingConfirmationEmail({
 
   return sendEmail({ to, subject, html });
 }
+
+/**
+ * 5. Send Owner Reel Submission Documentation Email (Approval Request)
+ */
+export async function sendOwnerReelSubmissionNotification({
+  submissionId,
+  creatorName,
+  creatorHandle,
+  creatorEmail,
+  userId,
+  city,
+  title,
+  brandName,
+  caption,
+  payoutDisplay,
+  fileSizeMb,
+  cloudinaryPublicId,
+  profileFolder,
+  usedQuota,
+  maxQuota,
+}) {
+  const subject = `[Onevoo Reel Review] ${creatorName} (@${creatorHandle}) submitted "${title}"`;
+  const html = wrapEmailLayout({
+    title: subject,
+    content: `
+      <h2 style="color: #ffffff; margin-top: 0; font-size: 20px;">New Creator Story / Reel Pending Owner Approval 🎬</h2>
+      <p>A verified creator has uploaded a new 9:16 reel/story to their secured Cloudinary profile vault and is awaiting your approval before it appears on the public Creator Showcase.</p>
+
+      <div class="highlight-box">
+        <strong>Submission Documentation</strong><br>
+        <strong>Submission ID:</strong> ${submissionId}<br>
+        <strong>Title:</strong> ${title}<br>
+        <strong>Brand / Campaign:</strong> ${brandName}<br>
+        <strong>Scope / Payout:</strong> ${payoutDisplay}<br>
+        <strong>Caption:</strong> ${caption || '—'}<br>
+        <strong>Submitted At:</strong> ${new Date().toISOString()}
+      </div>
+
+      <div class="highlight-box">
+        <strong>Creator Identity &amp; Quota</strong><br>
+        <strong>Creator:</strong> ${creatorName} (@${creatorHandle})<br>
+        <strong>Email:</strong> ${creatorEmail}<br>
+        <strong>User ID:</strong> ${userId || 'N/A'}<br>
+        <strong>City:</strong> ${city}<br>
+        <strong>Reel Quota Usage:</strong> ${usedQuota} / ${maxQuota} reels used
+      </div>
+
+      <div class="highlight-box">
+        <strong>Cloudinary Storage Identification</strong><br>
+        <strong>Storage Folder:</strong> ${profileFolder || 'onevoo/profiles/secured'}<br>
+        <strong>Cloudinary Public ID:</strong> ${cloudinaryPublicId || 'N/A'}<br>
+        <strong>Video File Size:</strong> ${fileSizeMb ? `${fileSizeMb} MB` : 'N/A'}<br>
+        <strong>Delivery Mode:</strong> Authenticated (Signed URLs Only)
+      </div>
+
+      <p>Review the reel and approve or reject it from your Admin Reel Moderation Desk. Approved reels appear automatically on the public Creator Showcase.</p>
+    `,
+    ctaText: 'Review & Approve in Admin Desk',
+    ctaUrl: 'https://www.onevoo.in/admin/reels',
+  });
+
+  return sendEmail({
+    to: ADMIN_NOTIFICATION_EMAIL,
+    replyTo: creatorEmail,
+    subject,
+    html,
+  });
+}

@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
 
-const MAX_FILE_SIZE = 200 * 1024 * 1024;
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB max per reel/story
+const MAX_THUMB_SIZE = 5 * 1024 * 1024; // 5 MB max per thumbnail
 
 const FLOW_STAGES = [
   {
@@ -73,34 +74,113 @@ function UploadPanel() {
   // v9 Addition: Interactive Safe-Zone Preview Platform Overlay (IG Reels, TikTok, YouTube Shorts, Margins)
   const [safeZonePlatform, setSafeZonePlatform] = useState("INSTAGRAM");
 
+  // Identity Verification, Profile Completion & Upload Quota Gate
+  const [eligibility, setEligibility] = useState({
+    authenticated: false,
+    profileComplete: false,
+    identityVerified: false,
+    kycStatus: "NOT_LINKED",
+    usedReels: 0,
+    maxReels: 3,
+    remainingReels: 3,
+    maxFileSizeMb: 50,
+    canUpload: false,
+  });
+  const [gatePopup, setGatePopup] = useState(null); // null | { code, title, message, ctaText, ctaTo }
+
+  const fetchEligibility = async () => {
+    try {
+      const token = localStorage.getItem("onevoo_token");
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await fetch("/api/reels/eligibility", { headers });
+      if (res.ok) {
+        const data = await res.json();
+        setEligibility(data);
+      }
+    } catch {
+      // ignore network error
+    }
+  };
+
   useEffect(() => {
     if (user?.full_name) setCreatorName(user.full_name);
     if (user?.email) setCreatorEmail(user.email);
     if (profile?.handle) setCreatorHandle(profile.handle);
     if (profile?.city) setCity(`${profile.city}, India`);
-  }, [user, profile]);
+    if (isAuthenticated) {
+      fetchEligibility();
+    }
+  }, [user, profile, isAuthenticated]);
+
+  const checkUploadGate = () => {
+    if (!isAuthenticated) {
+      setGatePopup({
+        code: "AUTH_REQUIRED",
+        title: "Sign In or Register First",
+        message: "You need to sign in (or register an account), complete your creator profile, and verify your identity before uploading reels.",
+        ctaText: "Sign In / Register",
+        ctaTo: "/auth",
+      });
+      return false;
+    }
+    if (!eligibility.profileComplete) {
+      setGatePopup({
+        code: "PROFILE_INCOMPLETE",
+        title: "Complete Your Creator Profile",
+        message: "Please complete your full name, handle, and primary city in your Command Center before submitting reels.",
+        ctaText: "Complete Profile",
+        ctaTo: "/dashboard",
+      });
+      return false;
+    }
+    if (!eligibility.identityVerified) {
+      setGatePopup({
+        code: "IDENTITY_UNVERIFIED",
+        title: "Identity Verification Required",
+        message: "To protect brand partners and the public Creator Showcase, creators must complete identity verification (KYC) before uploading reels.",
+        ctaText: "Verify Identity Now",
+        ctaTo: "/dashboard",
+      });
+      return false;
+    }
+    if (eligibility.remainingReels <= 0) {
+      setGatePopup({
+        code: "QUOTA_EXCEEDED",
+        title: `Upload Quota Reached (${eligibility.usedReels}/${eligibility.maxReels} Reels)`,
+        message: "You have reached your per-creator reel upload limit. Delete an existing submission in 'My Submissions Status' to free a slot.",
+        ctaText: "Manage My Submissions",
+        ctaTo: null,
+      });
+      return false;
+    }
+    return true;
+  };
 
   const selectFile = (candidate) => {
     if (!candidate) return;
+    if (!checkUploadGate()) return;
     const extension = candidate.name.split(".").pop()?.toLowerCase();
     if (!["mp4", "mov", "webm"].includes(extension)) {
       return setNote("Please select an MP4, MOV, or WebM vertical video format.");
     }
     if (candidate.size > MAX_FILE_SIZE) {
-      return setNote("Video exceeds the 200 MB portfolio showcase limit.");
+      return setNote(`Video (${(candidate.size / (1024 * 1024)).toFixed(1)} MB) exceeds the 50 MB upload limit.`);
     }
 
     setFile(candidate);
     const url = URL.createObjectURL(candidate);
     setPreviewUrl(url);
     setUploadSuccess(false);
-    setNote("✓ 9:16 Vertical Reel loaded. Fill shoot details & submit for Admin approval.");
+    setNote("✓ 9:16 Vertical Reel loaded. Fill shoot details & submit for Owner approval.");
   };
 
   const selectThumbnailFile = (candidate) => {
     if (!candidate) return;
     if (!candidate.type.startsWith("image/")) {
       return setNote("Please select a valid JPG, PNG, or WebP image for the thumbnail.");
+    }
+    if (candidate.size > MAX_THUMB_SIZE) {
+      return setNote("Thumbnail image exceeds the 5 MB upload limit.");
     }
     setThumbnailFile(candidate);
     const url = URL.createObjectURL(candidate);
@@ -128,6 +208,7 @@ function UploadPanel() {
 
   const handleSubmitReel = async (e) => {
     e?.preventDefault();
+    if (!checkUploadGate()) return;
 
     setIsUploading(true);
     setUploadProgress(15);
@@ -186,7 +267,8 @@ function UploadPanel() {
 
       if (res.ok && data.success) {
         setUploadSuccess(true);
-        setNote("🎉 Reel submitted! Onevoo Admin team will review it for Creator Stories & Hits.");
+        setNote("🎉 Reel secured in Cloudinary & owner notified! It will appear on Creator Showcase once approved.");
+        fetchEligibility();
 
         // Push real-time in-app notification
         addNotification({
@@ -207,6 +289,10 @@ function UploadPanel() {
           setUploadProgress(0);
         }, 2500);
       } else {
+        if (data.code === "AUTH_REQUIRED" || data.code === "PROFILE_INCOMPLETE" || data.code === "IDENTITY_UNVERIFIED" || data.code === "QUOTA_EXCEEDED") {
+          if (data.eligibility) setEligibility(data.eligibility);
+          checkUploadGate();
+        }
         throw new Error(data.error || "Failed to submit reel.");
       }
     } catch (err) {
@@ -323,6 +409,53 @@ function UploadPanel() {
               ✓ {chip}
             </span>
           ))}
+        </div>
+
+        {/* Creator Identity Verification & Quota Status Bar */}
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "10px",
+            padding: "10px 14px",
+            borderRadius: "12px",
+            marginBottom: "16px",
+            background: eligibility.canUpload ? "rgba(16, 185, 129, 0.08)" : "rgba(245, 158, 11, 0.08)",
+            border: eligibility.canUpload ? "1px solid rgba(16, 185, 129, 0.28)" : "1px solid rgba(245, 158, 11, 0.35)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+            <span className="mono" style={{ fontSize: "10.5px", fontWeight: 700, color: eligibility.identityVerified ? "var(--accent-green)" : "var(--accent-gold)" }}>
+              {eligibility.identityVerified ? "✓ IDENTITY VERIFIED" : "⚠ VERIFICATION REQUIRED"}
+            </span>
+            <span className="mono" style={{ fontSize: "10.5px", color: "var(--text-muted)" }}>
+              Quota: <strong>{eligibility.usedReels} / {eligibility.maxReels}</strong> Reels
+            </span>
+            <span className="mono" style={{ fontSize: "10.5px", color: "var(--text-muted)" }}>
+              Max Size: <strong>{eligibility.maxFileSizeMb || 50} MB</strong>
+            </span>
+          </div>
+          {!eligibility.canUpload && (
+            <button
+              type="button"
+              onClick={checkUploadGate}
+              className="mono"
+              style={{
+                background: "rgba(223, 182, 64, 0.16)",
+                border: "1px solid rgba(223, 182, 64, 0.4)",
+                color: "var(--accent-gold)",
+                padding: "4px 10px",
+                borderRadius: "6px",
+                fontSize: "10px",
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              {eligibility.identityVerified ? "Quota Info" : "Verify to Upload →"}
+            </button>
+          )}
         </div>
 
         {/* Shoot Metadata Form (Always accessible to signed-in creator) */}
@@ -893,6 +1026,7 @@ function UploadPanel() {
               style={{ padding: "8px 22px", fontSize: "11px", marginTop: "6px" }}
               onClick={(e) => {
                 e.stopPropagation();
+                if (!checkUploadGate()) return;
                 inputRef.current?.click();
               }}
             >
@@ -914,6 +1048,84 @@ function UploadPanel() {
           </p>
         )}
       </div>
+
+      {/* Identity Verification / Profile / Quota Gate Popup */}
+      {gatePopup && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="upload-gate-popup-title"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 999999,
+            background: "rgba(0, 0, 0, 0.82)",
+            backdropFilter: "blur(10px)",
+            display: "grid",
+            placeItems: "center",
+            padding: "20px",
+          }}
+          onClick={() => setGatePopup(null)}
+        >
+          <div
+            className="satin-card"
+            style={{
+              width: "100%",
+              maxWidth: "460px",
+              padding: "28px",
+              borderRadius: "20px",
+              background: "#14161b",
+              border: "1px solid rgba(223, 182, 64, 0.4)",
+              color: "#f4f3ef",
+              textAlign: "left",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mono" style={{ fontSize: "10px", color: "var(--accent-gold)", fontWeight: 800, marginBottom: "8px", letterSpacing: "0.08em" }}>
+              UPLOAD PROTECTION • {gatePopup.code}
+            </div>
+            <h3 id="upload-gate-popup-title" className="disp-title-h2" style={{ margin: "0 0 10px", fontSize: "22px", color: "#fff" }}>
+              {gatePopup.title}
+            </h3>
+            <p style={{ margin: "0 0 20px", fontSize: "13.5px", color: "#aeb3bf", lineHeight: 1.6 }}>
+              {gatePopup.message}
+            </p>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                onClick={() => setGatePopup(null)}
+                className="btn btn-ghost"
+                style={{ fontSize: "12px", padding: "9px 16px", borderRadius: "99px" }}
+              >
+                Close
+              </button>
+              {gatePopup.ctaTo ? (
+                <Link
+                  to={gatePopup.ctaTo}
+                  onClick={() => setGatePopup(null)}
+                  className="btn-magnetic"
+                  style={{ fontSize: "11.5px", padding: "10px 18px" }}
+                >
+                  {gatePopup.ctaText} →
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGatePopup(null);
+                    fetchMySubmissions();
+                    setMySubmissionsOpen(true);
+                  }}
+                  className="btn-magnetic"
+                  style={{ fontSize: "11.5px", padding: "10px 18px" }}
+                >
+                  {gatePopup.ctaText} →
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* User Submissions Status Drawer / Modal */}
       {mySubmissionsOpen && (
