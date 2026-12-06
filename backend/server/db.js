@@ -522,203 +522,40 @@ export async function initializeDatabase() {
       `;
     }
 
-    // 18. Seed Initial Campaign Conversion Attributions
-    const existingAttr = await sql`SELECT id FROM campaign_conversion_attributions LIMIT 1;`;
-    if (existingAttr.length === 0) {
-      console.log('🌱 Seeding campaign conversion attribution matrix in Neon DB...');
-      await sql`
-        INSERT INTO campaign_conversion_attributions (
-          campaign_name, brand_name, roas, impressions, conversions, conversion_value_inr, studio_used, camera_gear, creator_name, take_rate_pct, agency_profit_inr
-        ) VALUES
-        ('Monsoon Glow Skincare Launch', 'Nykaa Beauty', 5.4, '3.2M', 8420, 4210000, 'Mehboob Soundstage A', 'Sony FX3 + 85mm F1.2 Macro', 'Tanvi Sharma', 15.0, 631500),
-        ('Kinetic Summer Athletics', 'Nike Athletics', 6.2, '4.8M', 11950, 7170000, 'BKC Track & Light Grid', 'RED Komodo 6K + Cine Primes', 'Aman Sen', 18.0, 1290600),
-        ('Royal Heritage Diamond Gala', 'Tanishq Jewelers', 4.8, '1.9M', 3420, 8550000, 'Varanasi Assi Ghats', 'Sony FX6 + Zeiss Supreme Primes', 'Neha Kapoor', 15.0, 1282500),
-        ('Galaxy S26 Cinematic Story', 'Samsung Mobile', 5.8, '5.1M', 14200, 9940000, 'Soundstage Floor 4 Bandra', 'Samsung Ultra Rig + Master Gimbal', 'Tanvi Sharma', 16.5, 1640100);
-      `;
-    }
+    // 18. Remove any legacy demo/seeded fake records so live DB only serves real creator & brand data
+    await sql`
+      DELETE FROM reel_submissions
+      WHERE creator_handle IN ('tanvi.creates', 'arjun.cinematics', 'rhea.studio')
+        AND brand_name IN ('Nykaa Beauty Launch', 'Incredible India / Sony Alpha', 'Zara Streetwear Retainer');
+    `;
+    await sql`
+      DELETE FROM campaign_conversion_attributions
+      WHERE brand_name IN ('Nykaa Beauty', 'Nike Athletics', 'Tanishq Jewelers', 'Samsung Mobile')
+        AND creator_name IN ('Tanvi Sharma', 'Aman Sen', 'Neha Kapoor');
+    `;
+    await sql`
+      DELETE FROM creator_verifications
+      WHERE instagram_username IN ('tanvi.creates', 'kabir.visuals')
+        AND pan_card_number_encrypted IN ('ABCDE1234F', 'BCDEF5678G');
+    `;
 
-    // 19. Seed Default Verified Accounts & Initial Reel Submissions
-    const existingUsers = await sql`SELECT id, email FROM users WHERE email IN ('creator@onevoo.com', 'admin@onevoo.com');`;
-    let creatorUserId = null;
-    
-    // Seed Creator Account
-    const creatorExists = existingUsers.some(u => u.email === 'creator@onevoo.com');
-    if (!creatorExists) {
-      console.log('🌱 Seeding initial verified creator accounts in Neon...');
-      const defaultPasswordHash = await bcrypt.hash('OnevooCreator2026!', 10);
-      
-      const seededUser = await sql`
-        INSERT INTO users (email, password_hash, full_name, role, verification_status, city)
-        VALUES ('creator@onevoo.com', ${defaultPasswordHash}, 'Tanvi Sharma', 'creator', 'approved', 'Mumbai')
-        RETURNING id, email, full_name;
-      `;
-
-      if (seededUser[0]) {
-        creatorUserId = seededUser[0].id;
-        await sql`
-          INSERT INTO profiles (id, email, full_name, handle, niche, city, verification_status)
-          VALUES (${seededUser[0].id}, 'creator@onevoo.com', 'Tanvi Sharma', '@tanvi.creates', 'Fashion & Lifestyle', 'Mumbai', 'approved');
+    // 19. Ensure Admin Account exists ONLY in non-production environments (no hardcoded credentials in production)
+    if (process.env.NODE_ENV !== 'production') {
+      const existingUsers = await sql`SELECT id, email FROM users WHERE email = 'admin@onevoo.com';`;
+      if (existingUsers.length === 0) {
+        const adminPasswordHash = await bcrypt.hash('OnevooAdmin2026!', 10);
+        const seededAdmin = await sql`
+          INSERT INTO users (email, password_hash, full_name, role, verification_status, city)
+          VALUES ('admin@onevoo.com', ${adminPasswordHash}, 'Onevoo Admin Operations', 'admin', 'approved', 'HQ Mumbai')
+          RETURNING id, email, full_name;
         `;
+        if (seededAdmin[0]) {
+          await sql`
+            INSERT INTO profiles (id, email, full_name, handle, niche, city, verification_status)
+            VALUES (${seededAdmin[0].id}, 'admin@onevoo.com', 'Onevoo Admin Operations', '@onevoo.admin', 'Platform Governance & Escrow', 'HQ Mumbai', 'approved');
+          `;
+        }
       }
-      console.log('✅ Default verified account seeded: creator@onevoo.com / OnevooCreator2026!');
-    } else {
-      creatorUserId = existingUsers.find(u => u.email === 'creator@onevoo.com')?.id;
-    }
-
-    // Seed Admin Account
-    const adminExists = existingUsers.some(u => u.email === 'admin@onevoo.com');
-    if (!adminExists) {
-      console.log('🌱 Seeding administrative master account in Neon...');
-      const adminPasswordHash = await bcrypt.hash('OnevooAdmin2026!', 10);
-      
-      const seededAdmin = await sql`
-        INSERT INTO users (email, password_hash, full_name, role, verification_status, city)
-        VALUES ('admin@onevoo.com', ${adminPasswordHash}, 'Onevoo Admin Operations', 'admin', 'approved', 'HQ Mumbai')
-        RETURNING id, email, full_name;
-      `;
-
-      if (seededAdmin[0]) {
-        await sql`
-          INSERT INTO profiles (id, email, full_name, handle, niche, city, verification_status)
-          VALUES (${seededAdmin[0].id}, 'admin@onevoo.com', 'Onevoo Admin Operations', '@onevoo.admin', 'Platform Governance & Escrow', 'HQ Mumbai', 'approved');
-        `;
-      }
-      console.log('✅ Default Admin account seeded: admin@onevoo.com / OnevooAdmin2026!');
-    }
-
-    // Seed Sample Reels for Moderation & Featured Stories
-    const existingReels = await sql`SELECT id FROM reel_submissions LIMIT 1;`;
-    if (existingReels.length === 0) {
-      console.log('🌱 Seeding initial Brand Shoot Reels in Neon DB...');
-      await sql`
-        INSERT INTO reel_submissions (
-          user_id, creator_name, creator_handle, creator_avatar, creator_email, city, brand_name, title, caption, payout_display, video_url, thumbnail_url, status, views_count, reviewed_at
-        ) VALUES 
-        (
-          ${creatorUserId},
-          'Tanvi Sharma',
-          'tanvi.creates',
-          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&q=80',
-          'creator@onevoo.com',
-          'Mumbai, Maharashtra',
-          'Nykaa Beauty Launch',
-          'Bandra Shoot Day! ☕ Mumbai',
-          'Booked my 4K content shoot in Bandra with a certified DP via Onevoo! Payout already escrowed 📸✨',
-          '₹85,000 Escrow Locked',
-          'https://assets.mixkit.co/videos/preview/mixkit-vertical-portrait-of-a-fashion-model-in-studio-41315-large.mp4',
-          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&q=80',
-          'APPROVED',
-          '34.2K',
-          now()
-        ),
-        (
-          ${creatorUserId},
-          'Arjun Mehra',
-          'arjun.cinematics',
-          'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&q=80',
-          'arjun@onevoo.com',
-          'Varanasi, Uttar Pradesh',
-          'Incredible India / Sony Alpha',
-          'Sunrise at Assi Ghat 🌅 Varanasi',
-          'Cinematic 4K 120fps Ganga Aarti shoot locked with Onevoo gear packages! Absolute spiritual magic.',
-          '₹1,40,000 Escrow Locked',
-          'https://assets.mixkit.co/videos/preview/mixkit-fashion-model-in-a-leather-jacket-vertical-41313-large.mp4',
-          'https://images.unsplash.com/photo-1561361513-2d000a50f0dc?w=600&q=80',
-          'APPROVED',
-          '58.9K',
-          now()
-        ),
-        (
-          ${creatorUserId},
-          'Rhea Kapoor',
-          'rhea.studio',
-          'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=100&q=80',
-          'rhea@onevoo.com',
-          'Bengaluru, Karnataka',
-          'Zara Streetwear Retainer',
-          'Indiranagar Street Style ⚡ BLR',
-          'Shot an entire 9:16 vertical runway drop on 85mm f/1.4 lens. Instant safe-zone QA verified!',
-          '₹95,000 Escrow Locked',
-          'https://assets.mixkit.co/videos/preview/mixkit-woman-posing-for-a-fashion-photo-session-vertical-41316-large.mp4',
-          'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=600&q=80',
-          'PENDING',
-          '12.4K',
-          null
-        );
-      `;
-      console.log('✅ Initial Brand Shoot Reels seeded successfully!');
-    }
-
-    // Seed Sample Creator Verifications & Digital Signature Ledgers (v13)
-    const existingVerifications = await sql`SELECT id FROM creator_verifications LIMIT 1;`;
-    if (existingVerifications.length === 0) {
-      console.log('🌱 Seeding verified and pending Creator Verifications in Neon DB...');
-      const seededVerif = await sql`
-        INSERT INTO creator_verifications (
-          creator_id, creator_email, creator_name, instagram_username, followers_count, engagement_rate, media_count,
-          legal_name_on_pan, pan_card_number_encrypted, aadhaar_number_masked, bank_account_number, ifsc_code, upi_id,
-          kyc_state, status, created_at, updated_at
-        ) VALUES
-        (
-          ${creatorUserId},
-          'creator@onevoo.com',
-          'Tanvi Sharma',
-          'tanvi.creates',
-          485000,
-          4.85,
-          142,
-          'Tanvi Ramesh Sharma',
-          'ABCDE1234F',
-          'XXXX-XXXX-8921',
-          '918273645012',
-          'HDFC0001234',
-          'tanvi@okaxis',
-          'PENDING_MATCH',
-          'PENDING_MATCH',
-          now(),
-          now()
-        ),
-        (
-          null,
-          'kabir.cinema@gmail.com',
-          'Kabir Sengupta',
-          'kabir.visuals',
-          89400,
-          5.12,
-          98,
-          'Kabir Sengupta',
-          'BCDEF5678G',
-          'XXXX-XXXX-4532',
-          '543216789012',
-          'ICIC0000987',
-          'kabir@okhdfcbank',
-          'PENDING_MATCH',
-          'PENDING_MATCH',
-          now(),
-          now()
-        )
-        RETURNING id, creator_email;
-      `;
-
-      if (seededVerif[0]) {
-        await sql`
-          INSERT INTO legal_signature_ledgers (
-            verification_id, creator_email, ip_address, user_agent, signature_vector_base64,
-            cryptographic_audit_seal, agreement_type, agreement_terms
-          ) VALUES
-          (
-            ${seededVerif[0].id},
-            'creator@onevoo.com',
-            '103.21.144.22',
-            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
-            'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMzAiPjxwYXRoIGQ9Ik0xMCAxNSBDMjAgNSAzNSAzMCA1MCAxNSBDNjUgNSA4MCAyNSA5MCAxNSIgc3Ryb2tlPSIjZGZiNjQwIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9Im5vbmUiLz48L3N2Zz4=',
-            '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
-            '5_YEAR_EXCLUSIVE_BOND',
-            '{"escrow_guaranteed": true, "term": "5-Year Content Growth", "payout_protection": "Section 194J Compliant"}'::jsonb
-          );
-        `;
-      }
-      console.log('✅ Initial Creator Verifications & Digital Signature Ledgers seeded successfully!');
     }
 
     return true;

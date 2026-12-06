@@ -1294,27 +1294,27 @@ export default function EnterpriseConsole() {
                 ₹{attributionData?.overview?.totalConversionValue?.toLocaleString('en-IN') || "2,98,70,000"}
               </div>
               <span className="mono" style={{ fontSize: "10.5px", color: "var(--text-muted)" }}>
-                {attributionData?.overview?.totalConversions?.toLocaleString() || "37,990"} verified brand conversions
+                {(attributionData?.overview?.totalConversions ?? 0).toLocaleString()} verified brand conversions
               </span>
             </div>
 
             <div className="satin-card" style={{ padding: "20px 24px", borderRadius: "16px", borderLeft: "4px solid var(--accent-gold)" }}>
               <span className="mono" style={{ fontSize: "10px", color: "var(--accent-gold)", fontWeight: 800 }}>AVERAGE MULTI-CHANNEL ROAS</span>
               <div style={{ fontSize: "28px", fontWeight: 800, color: "var(--accent-gold)", fontFamily: "var(--font-display)", margin: "4px 0" }}>
-                {attributionData?.overview?.avgRoas || "5.55"}x
+                {attributionData?.overview?.avgRoas ?? "0.00"}x
               </div>
               <span className="mono" style={{ fontSize: "10.5px", color: "var(--text-muted)" }}>
-                Top 2% creator production yield
+                Live verified campaign yield
               </span>
             </div>
 
             <div className="satin-card" style={{ padding: "20px 24px", borderRadius: "16px", borderLeft: "4px solid var(--accent-purple)" }}>
               <span className="mono" style={{ fontSize: "10px", color: "var(--accent-purple)", fontWeight: 800 }}>AGENCY PROFITABILITY (NET)</span>
               <div style={{ fontSize: "28px", fontWeight: 800, color: "var(--paper-soft)", fontFamily: "var(--font-display)", margin: "4px 0" }}>
-                ₹{attributionData?.overview?.totalAgencyProfit?.toLocaleString('en-IN') || "48,44,700"}
+                ₹{(attributionData?.overview?.totalAgencyProfit ?? 0).toLocaleString('en-IN')}
               </div>
               <span className="mono" style={{ fontSize: "10.5px", color: "var(--accent-purple)", fontWeight: 700 }}>
-                15.8% blended take-rate
+                Live settled platform take-rate
               </span>
             </div>
           </div>
@@ -1363,12 +1363,13 @@ export default function EnterpriseConsole() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(attributionData?.campaigns || [
-                    { id: "1", campaign_name: "Monsoon Glow Skincare Launch", brand_name: "Nykaa Beauty", studio_used: "Mehboob Soundstage A", camera_gear: "Sony FX3 + 85mm F1.2 Macro", creator_name: "Tanvi Sharma", conversions: 8420, roas: 5.4, conversion_value_inr: 4210000 },
-                    { id: "2", campaign_name: "Kinetic Summer Athletics", brand_name: "Nike Athletics", studio_used: "BKC Track & Light Grid", camera_gear: "RED Komodo 6K + Cine Primes", creator_name: "Aman Sen", conversions: 11950, roas: 6.2, conversion_value_inr: 7170000 },
-                    { id: "3", campaign_name: "Royal Heritage Diamond Gala", brand_name: "Tanishq Jewelers", studio_used: "Varanasi Assi Ghats", camera_gear: "Sony FX6 + Zeiss Supreme Primes", creator_name: "Neha Kapoor", conversions: 3420, roas: 4.8, conversion_value_inr: 8550000 },
-                    { id: "4", campaign_name: "Galaxy S26 Cinematic Story", brand_name: "Samsung Mobile", studio_used: "Soundstage Floor 4 Bandra", camera_gear: "Samsung Ultra Rig + Master Gimbal", creator_name: "Tanvi Sharma", conversions: 14200, roas: 5.8, conversion_value_inr: 9940000 }
-                  ]).map((c) => (
+                  {(attributionData?.campaigns || []).length === 0 ? (
+                    <tr>
+                      <td colSpan={7} style={{ padding: "20px 12px", textAlign: "center", color: "var(--text-muted)" }}>
+                        No verified campaign attributions recorded yet.
+                      </td>
+                    </tr>
+                  ) : (attributionData.campaigns).map((c) => (
                     <tr key={c.id} style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
                       <td style={{ padding: "12px", fontWeight: 700, color: "var(--paper-soft)" }}>
                         {c.campaign_name}
@@ -1399,12 +1400,11 @@ export default function EnterpriseConsole() {
               </h4>
 
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                {(attributionData?.studioEfficiency || [
-                  { studio: "BKC Track & Light Grid", avgRoas: "6.20", totalValueInr: 7170000, campaignsCount: 1 },
-                  { studio: "Soundstage Floor 4 Bandra", avgRoas: "5.80", totalValueInr: 9940000, campaignsCount: 1 },
-                  { studio: "Mehboob Soundstage A", avgRoas: "5.40", totalValueInr: 4210000, campaignsCount: 1 },
-                  { studio: "Varanasi Assi Ghats", avgRoas: "4.80", totalValueInr: 8550000, campaignsCount: 1 }
-                ]).map((s, idx) => (
+                {(attributionData?.studioEfficiency || []).length === 0 ? (
+                  <div style={{ padding: "14px", borderRadius: "8px", background: "rgba(0,0,0,0.2)", color: "var(--text-muted)", fontSize: "12px" }}>
+                    No studio yield benchmarks recorded yet.
+                  </div>
+                ) : (attributionData.studioEfficiency).map((s, idx) => (
                   <div key={s.studio} style={{ padding: "10px 14px", borderRadius: "8px", background: "rgba(0,0,0,0.3)", border: "1px solid var(--satin-border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
                       <span className="mono" style={{ fontSize: "9.5px", color: "var(--text-muted)" }}>RANK #{idx + 1}</span>

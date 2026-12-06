@@ -1,57 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { CREATOR_STORIES } from "../data/content.js";
 import StoryViewerModal from "./StoryViewerModal";
 import CreatorVerificationHub from "./verification/CreatorVerificationHub";
-
-// Curated library of authentic 9:16 high-production posters by vertical niche
-const THEMED_REEL_POSTERS = {
-  coffee: "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=800&q=80", // Cold brew artisan extraction
-  cafe: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=800&q=80", // Specialty cafe aesthetic
-  beauty: "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=800&q=80", // Skincare / beauty studio glow
-  fashion: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&q=80", // Fashion editorial portrait
-  fitness: "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=800&q=80", // Athletic kinetic workout
-  jewelry: "https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?w=800&q=80", // Royal Rajputi bridal jewellery
-  tech: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=800&q=80", // Cinematic hardware review
-  heritage: "https://images.unsplash.com/photo-1561361513-2d000a50f0dc?w=800&q=80", // Varanasi Assi Ghat heritage
-  culinary: "https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=800&q=80", // Gourmet Indian street food
-  art: "https://images.unsplash.com/photo-1558431382-27e303142255?w=800&q=80", // Kumartuli cultural idol sculpting
-};
-
-const DIVERSE_AVATARS = [
-  "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&q=80",
-  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&q=80",
-  "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120&q=80",
-  "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120&q=80",
-  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120&q=80",
-  "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=120&q=80",
-];
-
-const getReelThumbnail = (reel, index) => {
-  if (reel.thumbnail_url && !reel.thumbnail_url.includes("53994a69daeb")) {
-    return reel.thumbnail_url;
-  }
-  const text = `${reel.title || ""} ${reel.brand_name || ""} ${reel.caption || ""}`.toLowerCase();
-  if (text.includes("coffee") || text.includes("starbucks") || text.includes("brew") || text.includes("cafe")) return THEMED_REEL_POSTERS.coffee;
-  if (text.includes("beauty") || text.includes("nykaa") || text.includes("skin") || text.includes("glam")) return THEMED_REEL_POSTERS.beauty;
-  if (text.includes("nike") || text.includes("athletic") || text.includes("fitness") || text.includes("sport")) return THEMED_REEL_POSTERS.fitness;
-  if (text.includes("tanishq") || text.includes("jewel") || text.includes("royal") || text.includes("bridal")) return THEMED_REEL_POSTERS.jewelry;
-  if (text.includes("samsung") || text.includes("galaxy") || text.includes("tech") || text.includes("hardware")) return THEMED_REEL_POSTERS.tech;
-  if (text.includes("varanasi") || text.includes("ghat") || text.includes("heritage")) return THEMED_REEL_POSTERS.heritage;
-  if (text.includes("food") || text.includes("chef") || text.includes("delhi") || text.includes("paranthe")) return THEMED_REEL_POSTERS.culinary;
-  if (text.includes("kolkata") || text.includes("art") || text.includes("sculpt")) return THEMED_REEL_POSTERS.art;
-
-  const fallbackList = Object.values(THEMED_REEL_POSTERS);
-  return fallbackList[index % fallbackList.length];
-};
-
-const getReelAvatar = (reel, index) => {
-  if (reel.creator_avatar && !reel.creator_avatar.includes("53994a69daeb")) {
-    return reel.creator_avatar;
-  }
-  return DIVERSE_AVATARS[index % DIVERSE_AVATARS.length];
-};
 
 export default function CreatorStories() {
   const [stories, setStories] = useState([]);

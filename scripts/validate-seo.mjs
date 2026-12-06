@@ -15,7 +15,7 @@ import {
   buildArticleSchema,
   buildBreadcrumbSchema,
 } from '../frontend/src/seo/schemas/index.js';
-import { getBaselinePublicVideos, buildPublicCreators } from '../frontend/src/seo/data/publicCatalog.js';
+import { normalizePublicVideo, buildPublicCreators } from '../frontend/src/seo/data/publicCatalog.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -75,13 +75,23 @@ check('Organization, WebSite, VideoObject, ProfilePage, Article, BreadcrumbList 
   assert.strictEqual(web['@type'], 'WebSite');
   assert(web.potentialAction?.target?.urlTemplate.includes('/discover?q='));
 
-  const videos = getBaselinePublicVideos();
-  assert(videos.length > 0, 'Baseline public videos should not be empty');
-  const vidSchema = buildVideoSchema(videos[0]);
+  const sampleVideos = [
+    normalizePublicVideo({
+      id: 'seo-sample-1',
+      title: 'Indie Acoustic Studio Session',
+      creator_name: 'Sample Creator',
+      creator_handle: 'sample.creator',
+      thumbnail_url: 'https://www.onevoo.in/onevoo-logo.png',
+      city: 'Mumbai',
+      caption: 'Music and dance live studio performance',
+      status: 'APPROVED',
+    }, 0),
+  ];
+  const vidSchema = buildVideoSchema(sampleVideos[0]);
   assert.strictEqual(vidSchema['@type'], 'VideoObject');
   assert(vidSchema.name && vidSchema.description && vidSchema.thumbnailUrl?.length && vidSchema.uploadDate);
 
-  const creators = buildPublicCreators(videos);
+  const creators = buildPublicCreators(sampleVideos);
   assert(creators.length > 0, 'Public creators should not be empty');
   const profSchema = buildProfileSchema(creators[0]);
   assert.strictEqual(profSchema['@type'], 'ProfilePage');
@@ -95,12 +105,11 @@ check('Organization, WebSite, VideoObject, ProfilePage, Article, BreadcrumbList 
   assert.strictEqual(bcSchema.itemListElement.length, 2);
 });
 
-// 5. Categories non-empty check
-check('All defined categories map to at least one baseline video', () => {
-  const videos = getBaselinePublicVideos();
+// 5. Categories definition check
+check('All defined categories have valid slugs and labels', () => {
+  assert(VIDEO_CATEGORIES.length > 0, 'VIDEO_CATEGORIES must not be empty');
   for (const cat of VIDEO_CATEGORIES) {
-    const count = videos.filter((v) => v.categorySlug === cat.slug).length;
-    assert(count > 0, `Category ${cat.slug} has 0 videos`);
+    assert(cat.slug && cat.name, `Invalid category entry: ${JSON.stringify(cat)}`);
   }
 });
 

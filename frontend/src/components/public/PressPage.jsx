@@ -35,8 +35,8 @@ export default function PressPage() {
 
   const soundbites = [
     {
-      id: 'forbes-thesis',
-      label: 'Market Thesis (Forbes / Business Media)',
+      id: 'market-thesis',
+      label: 'Market Thesis (Business & Creator Economy)',
       quote:
         'India’s creator economy is ready to move beyond informal DM negotiations and 90-day invoice delays. Onevoo was founded in 2026 to turn short-form video production into a structured, escrow-backed asset class where creators get paid on milestone delivery and brands receive guaranteed 9:16 safe-zone compliance.',
     },
