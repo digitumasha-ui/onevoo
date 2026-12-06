@@ -34,6 +34,7 @@ const OnboardingModal = lazy(() => import('./components/onboarding/OnboardingMod
 import PostSignupOnboardingModal from './components/onboarding/PostSignupOnboardingModal';
 import PwaInstallBanner from './components/pwa/PwaInstallBanner';
 import Onevoo3DLoader from './components/Onevoo3DLoader';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 
 // Lazy load auxiliary pages & Enterprise Studio Modules
 const CreativeOSStudio = lazy(() => import('./components/Studio/CreativeOSStudio'));
@@ -174,6 +175,7 @@ function App() {
                   <BackToTopButton />
                   <PostSignupOnboardingModal />
                   <PwaInstallBanner />
+                  <SpeedInsights />
                 </CoreAppShell>
               </Router>
             </ComingSoonProvider>
