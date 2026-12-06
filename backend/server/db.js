@@ -421,6 +421,38 @@ export async function initializeDatabase() {
       );
     `;
 
+    // 16b. Persistent Email OTP Verification Table
+    await sql`
+      CREATE TABLE IF NOT EXISTS email_otps (
+        email TEXT PRIMARY KEY,
+        code VARCHAR(16) NOT NULL,
+        attempts INTEGER DEFAULT 0,
+        expires_at TIMESTAMPTZ NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT now()
+      );
+    `;
+
+    // 16c. Escrow Payment Orders & Tax Ledger Table
+    await sql`
+      CREATE TABLE IF NOT EXISTS payment_orders (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        order_ref TEXT UNIQUE NOT NULL,
+        gateway_order_id TEXT,
+        gateway_payment_id TEXT,
+        brand_email TEXT NOT NULL,
+        creator_email TEXT,
+        deal_title TEXT NOT NULL,
+        base_amount_inr NUMERIC(12, 2) NOT NULL,
+        gst_amount_inr NUMERIC(12, 2) DEFAULT 0,
+        tds_amount_inr NUMERIC(12, 2) DEFAULT 0,
+        total_payable_inr NUMERIC(12, 2) NOT NULL,
+        creator_net_payout_inr NUMERIC(12, 2) NOT NULL,
+        status VARCHAR(40) DEFAULT 'CREATED',
+        created_at TIMESTAMPTZ DEFAULT now(),
+        updated_at TIMESTAMPTZ DEFAULT now()
+      );
+    `;
+
     console.log('✅ Neon Database Tables verified/created successfully!');
 
     // 17. Seed Initial Emergency Standby Crew Members

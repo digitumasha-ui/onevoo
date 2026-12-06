@@ -8,7 +8,8 @@
     "start": "node backend/server/server.js",
     "frontend:dev": "npm --prefix frontend run dev",
     "frontend:build": "npm --prefix frontend run build",
-    "test:seo": "node scripts/validate-seo.mjs"
+    "test:seo": "node scripts/validate-seo.mjs",
+    "test": "node scripts/test-security-and-api.mjs"
   },
   "dependencies": {
     "@clerk/express": "^2.1.99",

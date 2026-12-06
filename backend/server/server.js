@@ -315,7 +315,9 @@ const DEFAULT_CREATOR_PROFILE = {
   avatar_url: DEFAULT_CREATOR.avatar_url,
   created_at: DEFAULT_CREATOR.created_at
 };
-FALLBACK_USERS.set(DEFAULT_CREATOR.email.toLowerCase(), { user: DEFAULT_CREATOR, profile: DEFAULT_CREATOR_PROFILE });
+if (process.env.NODE_ENV !== 'production') {
+  FALLBACK_USERS.set(DEFAULT_CREATOR.email.toLowerCase(), { user: DEFAULT_CREATOR, profile: DEFAULT_CREATOR_PROFILE });
+}
 
 const DEFAULT_ADMIN_HASH = bcrypt.hashSync('OnevooAdmin2026!', 10);
 const DEFAULT_ADMIN = {
@@ -342,7 +344,9 @@ const DEFAULT_ADMIN_PROFILE = {
   avatar_url: DEFAULT_ADMIN.avatar_url,
   created_at: DEFAULT_ADMIN.created_at
 };
-FALLBACK_USERS.set(DEFAULT_ADMIN.email.toLowerCase(), { user: DEFAULT_ADMIN, profile: DEFAULT_ADMIN_PROFILE });
+if (process.env.NODE_ENV !== 'production') {
+  FALLBACK_USERS.set(DEFAULT_ADMIN.email.toLowerCase(), { user: DEFAULT_ADMIN, profile: DEFAULT_ADMIN_PROFILE });
+}
 
 // Helper to look up fallback user by ID or email
 function findFallbackUser(identifier) {
@@ -359,9 +363,7 @@ function findFallbackUser(identifier) {
   return null;
 }
 
-const NEON_AUTH_BASE_URL =
-  process.env.NEON_AUTH_BASE_URL ||
-  'https://ep-nameless-cloud-bi6n72lt.neonauth.c-5.ap-southeast-1.aws.neon.tech/neondb/auth';
+const NEON_AUTH_BASE_URL = process.env.NEON_AUTH_BASE_URL || '';
 
 /**
  * Persist registered & updated user details into Neon Auth (Better Auth API + neon_auth."user" table).
@@ -1009,18 +1011,67 @@ setInterval(() => {
   }
 }, 10 * 60 * 1000);
 
+// Persistent Email OTP Helpers (Neon Postgres email_otps + In-Memory Fallback)
+async function saveOtpRecord(cleanEmail, code, expiresAtMs) {
+  EMAIL_OTP_STORE.set(cleanEmail, { code, expiresAt: expiresAtMs, attempts: 0 });
+  if (isRealDbConfigured) {
+    await sql`
+      INSERT INTO email_otps (email, code, attempts, expires_at)
+      VALUES (${cleanEmail}, ${code}, 0, ${new Date(expiresAtMs).toISOString()})
+      ON CONFLICT (email) DO UPDATE SET
+        code = EXCLUDED.code,
+        attempts = 0,
+        expires_at = EXCLUDED.expires_at,
+        created_at = now();
+    `.catch(() => {});
+  }
+}
+
+async function getOtpRecord(cleanEmail) {
+  if (isRealDbConfigured) {
+    try {
+      const rows = await sql`SELECT email, code, attempts, expires_at FROM email_otps WHERE email = ${cleanEmail} LIMIT 1;`;
+      if (rows[0]) {
+        return {
+          code: rows[0].code,
+          attempts: rows[0].attempts || 0,
+          expiresAt: new Date(rows[0].expires_at).getTime(),
+        };
+      }
+    } catch {
+      // fall through to memory store
+    }
+  }
+  return EMAIL_OTP_STORE.get(cleanEmail) || null;
+}
+
+async function incrementOtpAttempts(cleanEmail) {
+  const mem = EMAIL_OTP_STORE.get(cleanEmail);
+  if (mem) mem.attempts += 1;
+  if (isRealDbConfigured) {
+    await sql`UPDATE email_otps SET attempts = attempts + 1 WHERE email = ${cleanEmail};`.catch(() => {});
+  }
+}
+
+async function deleteOtpRecord(cleanEmail) {
+  EMAIL_OTP_STORE.delete(cleanEmail);
+  if (isRealDbConfigured) {
+    await sql`DELETE FROM email_otps WHERE email = ${cleanEmail};`.catch(() => {});
+  }
+}
+
 // 4.1 Check Email Configuration & Status
 app.get('/api/email/status', async (_req, res) => {
   try {
     const status = await verifyEmailConnection();
     res.json(status);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: safeErrorMessage(err) });
   }
 });
 
-// 4.2 Send Test Email
-app.post('/api/email/test', async (req, res) => {
+// 4.2 Send Test Email (Admin Only)
+app.post('/api/email/test', requireAdmin, async (req, res) => {
   try {
     const { to, name = 'Test User', type = 'welcome' } = req.body || {};
     if (!to) {
@@ -1064,7 +1115,7 @@ app.post('/api/email/send-otp', async (req, res) => {
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     const expiresAt = Date.now() + 15 * 60 * 1000; // 15 minutes
 
-    EMAIL_OTP_STORE.set(cleanEmail, { code, expiresAt, attempts: 0 });
+    await saveOtpRecord(cleanEmail, code, expiresAt);
 
     const result = await sendVerificationCodeEmail({
       to: cleanEmail,
@@ -1085,7 +1136,7 @@ app.post('/api/email/send-otp', async (req, res) => {
 });
 
 // 4.4 Verify Email OTP Code
-app.post('/api/email/verify-otp', (req, res) => {
+app.post('/api/email/verify-otp', async (req, res) => {
   try {
     const { email, code } = req.body || {};
     if (!email || !code) {
@@ -1093,7 +1144,7 @@ app.post('/api/email/verify-otp', (req, res) => {
     }
 
     const cleanEmail = email.toLowerCase().trim();
-    const record = EMAIL_OTP_STORE.get(cleanEmail);
+    const record = await getOtpRecord(cleanEmail);
 
     if (!record) {
       return res.status(400).json({
@@ -1102,17 +1153,17 @@ app.post('/api/email/verify-otp', (req, res) => {
     }
 
     if (Date.now() > record.expiresAt) {
-      EMAIL_OTP_STORE.delete(cleanEmail);
+      await deleteOtpRecord(cleanEmail);
       return res.status(400).json({
         error: 'Verification code has expired. Please request a new code.',
       });
     }
 
     if (record.code !== String(code).trim()) {
-      record.attempts = (record.attempts || 0) + 1;
-      if (record.attempts >= 5) {
-        EMAIL_OTP_STORE.delete(cleanEmail);
-        return res.status(400).json({
+      await incrementOtpAttempts(cleanEmail);
+      if ((record.attempts || 0) + 1 >= 5) {
+        await deleteOtpRecord(cleanEmail);
+        return res.status(429).json({
           error: 'Too many incorrect attempts. Please request a fresh verification code.',
         });
       }
@@ -1122,14 +1173,14 @@ app.post('/api/email/verify-otp', (req, res) => {
     }
 
     // Success - consume code
-    EMAIL_OTP_STORE.delete(cleanEmail);
+    await deleteOtpRecord(cleanEmail);
     res.json({
       success: true,
       verified: true,
       message: 'Email address verified successfully!',
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: safeErrorMessage(err) });
   }
 });
 
@@ -1531,8 +1582,8 @@ app.delete('/api/events/:id', async (req, res) => {
   }
 });
 
-// 7. List Registered Database Users (Overview)
-app.get('/api/auth/users', async (req, res) => {
+// 7. List Registered Database Users (Admin Only)
+app.get('/api/auth/users', requireAdmin, async (req, res) => {
   try {
     const userList = await sql`
       SELECT id, email, full_name, role, verification_status, city, created_at
@@ -1541,7 +1592,7 @@ app.get('/api/auth/users', async (req, res) => {
     `;
     res.json({ users: userList });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: safeErrorMessage(err) });
   }
 });
 
@@ -1559,25 +1610,25 @@ app.post('/api/auth/reset-password', async (req, res) => {
     }
 
     const cleanEmail = email.toLowerCase().trim();
-    const otpRecord = EMAIL_OTP_STORE.get(cleanEmail);
+    const otpRecord = await getOtpRecord(cleanEmail);
 
     if (!otpRecord) {
       return res.status(400).json({ error: 'Verification code not found or expired. Please request a new code.' });
     }
     if (Date.now() > otpRecord.expiresAt) {
-      EMAIL_OTP_STORE.delete(cleanEmail);
+      await deleteOtpRecord(cleanEmail);
       return res.status(400).json({ error: 'Verification code has expired. Please request a new code.' });
     }
     if (otpRecord.attempts >= 5) {
-      EMAIL_OTP_STORE.delete(cleanEmail);
+      await deleteOtpRecord(cleanEmail);
       return res.status(429).json({ error: 'Too many incorrect code attempts. Please request a fresh code.' });
     }
     if (String(resetCode).trim() !== String(otpRecord.code).trim()) {
-      otpRecord.attempts += 1;
+      await incrementOtpAttempts(cleanEmail);
       return res.status(400).json({ error: 'Invalid 6-digit verification code.' });
     }
 
-    EMAIL_OTP_STORE.delete(cleanEmail);
+    await deleteOtpRecord(cleanEmail);
     const salt = await bcrypt.genSalt(10);
     const newPasswordHash = await bcrypt.hash(newPassword, salt);
 
@@ -2258,51 +2309,25 @@ function getThemedPosterServer(title = '', brand = '') {
   return 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=800&q=80';
 }
 
-// In-Memory Reels & Notifications Store (Used when Neon Database is running in Zero-Config mode)
-const IN_MEMORY_REELS = [
-  {
-    id: 'reel-mem-1',
-    user_id: null,
-    creator_name: 'Tanvi Sharma',
-    creator_handle: 'tanvi.creates',
-    creator_avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&q=80',
-    creator_email: 'creator@onevoo.com',
-    city: 'Mumbai, Maharashtra',
-    brand_name: 'Nykaa Beauty',
-    title: 'Monsoon Barrier Glow 4K',
-    caption: 'Dewy skin barrier tutorial shot on Sony FX3 in Mumbai.',
-    payout_display: '₹85,000 Escrow Locked',
-    video_url: 'https://assets.mixkit.co/videos/preview/mixkit-fashion-model-in-a-leather-jacket-vertical-41313-large.mp4',
-    cloudinary_public_id: null,
-    thumbnail_url: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=800&q=80',
-    status: 'APPROVED',
-    views_count: '42.8K',
-    reviewed_by: 'Onevoo Editorial Team',
-    reviewed_at: new Date().toISOString(),
-    created_at: new Date().toISOString()
-  },
-  {
-    id: 'reel-mem-2',
-    user_id: null,
-    creator_name: 'Rahul Patel',
-    creator_handle: 'rahul.films',
-    creator_avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&q=80',
-    creator_email: 'rahul@onevoo.com',
-    city: 'Bengaluru, Karnataka',
-    brand_name: 'Sony Alpha India',
-    title: 'Sony FX3 Masterclass Reel',
-    caption: 'Cinematic lighting setup for commercial brand shoots.',
-    payout_display: '₹55,000 Escrow Locked',
-    video_url: 'https://assets.mixkit.co/videos/preview/mixkit-vertical-portrait-of-a-fashion-model-in-studio-41315-large.mp4',
-    cloudinary_public_id: null,
-    thumbnail_url: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=800&q=80',
-    status: 'APPROVED',
-    views_count: '38.5K',
-    reviewed_by: 'Onevoo Editorial Team',
-    reviewed_at: new Date().toISOString(),
-    created_at: new Date().toISOString()
+// In-Memory Reels & Notifications Store (Starts empty; used only when DATABASE_URL is unavailable)
+const IN_MEMORY_REELS = [];
+
+// Real-Time Server-Sent Events (SSE) Notification Subscribers
+const SSE_NOTIFICATION_CLIENTS = new Map(); // email -> Set<Response>
+
+export function emitUserNotification(email, payload) {
+  if (!email) return;
+  const clients = SSE_NOTIFICATION_CLIENTS.get(email.toLowerCase().trim());
+  if (!clients || clients.size === 0) return;
+  const frame = `event: notification\ndata: ${JSON.stringify(payload)}\n\n`;
+  for (const res of clients) {
+    try {
+      res.write(frame);
+    } catch {
+      clients.delete(res);
+    }
   }
-];
+}
 
 const IN_MEMORY_NOTIFICATIONS = [];
 
@@ -2553,6 +2578,7 @@ app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { n
         created_at: new Date().toISOString()
       };
       IN_MEMORY_NOTIFICATIONS.unshift(notif);
+      emitUserNotification(resolvedEmail, notif);
     } else {
       // Insert record into Neon PostgreSQL with status PENDING
       const newReel = await sql`
@@ -2596,7 +2622,7 @@ app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { n
       reel = newReel[0];
 
       // Create persistent system notification
-      await sql`
+      const insertedNotif = await sql`
         INSERT INTO user_notifications (
           user_id,
           user_email,
@@ -2616,8 +2642,12 @@ app.post('/api/reels/upload', upload.fields([{ name: 'video', maxCount: 1 }, { n
           'QUEUED',
           'var(--accent-gold)',
           ${reel.id}
-        );
+        )
+        RETURNING *;
       `;
+      if (insertedNotif[0]) {
+        emitUserNotification(resolvedEmail, insertedNotif[0]);
+      }
     }
 
     // Notify platform owner with full submission & Cloudinary documentation
@@ -2765,6 +2795,7 @@ app.post('/api/reels/:id/approve', requireAdmin, async (req, res) => {
         created_at: new Date().toISOString()
       };
       IN_MEMORY_NOTIFICATIONS.unshift(notif);
+      emitUserNotification(reel.creator_email, notif);
 
       return res.json({
         success: true,
@@ -2821,6 +2852,10 @@ app.post('/api/reels/:id/approve', requireAdmin, async (req, res) => {
       RETURNING *;
     `;
 
+    if (notif[0]) {
+      emitUserNotification(current.creator_email, notif[0]);
+    }
+
     res.json({
       success: true,
       reel,
@@ -2868,6 +2903,7 @@ app.post('/api/reels/:id/reject', requireAdmin, async (req, res) => {
         created_at: new Date().toISOString()
       };
       IN_MEMORY_NOTIFICATIONS.unshift(notif);
+      emitUserNotification(reel.creator_email, notif);
 
       return res.json({
         success: true,
@@ -2921,6 +2957,10 @@ app.post('/api/reels/:id/reject', requireAdmin, async (req, res) => {
       )
       RETURNING *;
     `;
+
+    if (notif[0]) {
+      emitUserNotification(current.creator_email, notif[0]);
+    }
 
     res.json({
       success: true,
@@ -4329,6 +4369,198 @@ ${eligible
   } catch (err) {
     res.status(500).type('text/plain').send(err.message);
   }
+});
+
+// =========================================================================
+// REAL-TIME SSE NOTIFICATION STREAM & ESCROW PAYMENT / GST-TDS ENGINE
+// =========================================================================
+
+// Real-Time Server-Sent Events Stream for Instant Notifications
+app.get('/api/notifications/stream', (req, res) => {
+  const authUser = resolveAuthUser(req);
+  const email = (authUser?.email || req.query.email || '').toLowerCase().trim();
+  if (!email) {
+    return res.status(401).json({ error: 'Email or token required for notification stream.' });
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+  res.write(`event: connected\ndata: ${JSON.stringify({ status: 'listening', email })}\n\n`);
+
+  if (!SSE_NOTIFICATION_CLIENTS.has(email)) {
+    SSE_NOTIFICATION_CLIENTS.set(email, new Set());
+  }
+  SSE_NOTIFICATION_CLIENTS.get(email).add(res);
+
+  const keepAlive = setInterval(() => {
+    try {
+      res.write(': ping\n\n');
+    } catch {
+      clearInterval(keepAlive);
+    }
+  }, 25000);
+
+  req.on('close', () => {
+    clearInterval(keepAlive);
+    const set = SSE_NOTIFICATION_CLIENTS.get(email);
+    if (set) {
+      set.delete(res);
+      if (set.size === 0) SSE_NOTIFICATION_CLIENTS.delete(email);
+    }
+  });
+});
+
+// Indian GST (18%) & Section 194J TDS (10%) Escrow Calculator
+export function calculateIndianEscrowTax(baseAmountInr, { applyGst = true, applyTds = true } = {}) {
+  const base = Math.max(0, Number(baseAmountInr) || 0);
+  const gstAmount = applyGst ? Math.round(base * 0.18 * 100) / 100 : 0;
+  const tdsAmount = applyTds && base >= 30000 ? Math.round(base * 0.1 * 100) / 100 : 0;
+  const totalPayableByBrand = Math.round((base + gstAmount) * 100) / 100;
+  const creatorNetPayout = Math.round((base - tdsAmount) * 100) / 100;
+  return {
+    baseAmountInr: base,
+    gstRatePercent: applyGst ? 18 : 0,
+    gstAmountInr: gstAmount,
+    tdsRatePercent: applyTds && base >= 30000 ? 10 : 0,
+    tdsAmountInr: tdsAmount,
+    totalPayableInr: totalPayableByBrand,
+    creatorNetPayoutInr: creatorNetPayout,
+  };
+}
+
+app.post('/api/payments/calculate-tax', (req, res) => {
+  const { baseAmountInr = 0, applyGst = true, applyTds = true } = req.body || {};
+  res.json({ success: true, ...calculateIndianEscrowTax(baseAmountInr, { applyGst, applyTds }) });
+});
+
+// Create Escrow Payment Order (Razorpay-Compatible + Neon Postgres Ledger)
+app.post('/api/payments/create-order', authenticateToken, async (req, res) => {
+  try {
+    const { dealTitle = 'Creator Campaign Escrow', baseAmountInr, creatorEmail = null } = req.body || {};
+    const amount = Number(baseAmountInr);
+    if (!Number.isFinite(amount) || amount < 500) {
+      return res.status(400).json({ error: 'Minimum escrow amount is ₹500 INR.' });
+    }
+
+    const tax = calculateIndianEscrowTax(amount);
+    const orderRef = `OV-ORD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    let gatewayOrderId = `order_sim_${Date.now()}`;
+    let gatewayMode = 'simulation';
+
+    const rzpKeyId = process.env.RAZORPAY_KEY_ID;
+    const rzpKeySecret = process.env.RAZORPAY_KEY_SECRET;
+    if (rzpKeyId && rzpKeySecret) {
+      const auth = Buffer.from(`${rzpKeyId}:${rzpKeySecret}`).toString('base64');
+      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${auth}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          amount: Math.round(tax.totalPayableInr * 100),
+          currency: 'INR',
+          receipt: orderRef,
+          notes: { dealTitle, brandEmail: req.email, creatorEmail: creatorEmail || '' },
+        }),
+      });
+      if (rzpRes.ok) {
+        const rzpOrder = await rzpRes.json();
+        gatewayOrderId = rzpOrder.id;
+        gatewayMode = 'razorpay_live';
+      }
+    }
+
+    if (isRealDbConfigured) {
+      await sql`
+        INSERT INTO payment_orders (
+          order_ref, gateway_order_id, brand_email, creator_email, deal_title,
+          base_amount_inr, gst_amount_inr, tds_amount_inr, total_payable_inr, creator_net_payout_inr, status
+        ) VALUES (
+          ${orderRef}, ${gatewayOrderId}, ${req.email}, ${creatorEmail}, ${dealTitle},
+          ${tax.baseAmountInr}, ${tax.gstAmountInr}, ${tax.tdsAmountInr}, ${tax.totalPayableInr}, ${tax.creatorNetPayoutInr}, 'CREATED'
+        );
+      `.catch(() => {});
+    }
+
+    res.status(201).json({
+      success: true,
+      gatewayMode,
+      orderRef,
+      gatewayOrderId,
+      razorpayKeyId: rzpKeyId || null,
+      ...tax,
+    });
+  } catch (err) {
+    res.status(500).json({ error: safeErrorMessage(err) });
+  }
+});
+
+// Verify Razorpay Payment Signature (HMAC-SHA256)
+app.post('/api/payments/verify-signature', authenticateToken, async (req, res) => {
+  try {
+    const { orderId, paymentId, signature } = req.body || {};
+    if (!orderId || !paymentId || !signature) {
+      return res.status(400).json({ error: 'orderId, paymentId, and signature are required.' });
+    }
+    const secret = process.env.RAZORPAY_KEY_SECRET;
+    if (!secret) {
+      return res.status(503).json({ error: 'Payment gateway secret is not configured in environment.' });
+    }
+    const expected = crypto.createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
+    const expectedBuf = Buffer.from(expected, 'utf8');
+    const actualBuf = Buffer.from(String(signature), 'utf8');
+    if (expectedBuf.length !== actualBuf.length || !crypto.timingSafeEqual(expectedBuf, actualBuf)) {
+      return res.status(400).json({ error: 'Invalid payment signature.' });
+    }
+
+    if (isRealDbConfigured) {
+      await sql`
+        UPDATE payment_orders
+        SET gateway_payment_id = ${paymentId}, status = 'ESCROW_LOCKED', updated_at = now()
+        WHERE gateway_order_id = ${orderId};
+      `.catch(() => {});
+    }
+    res.json({ success: true, status: 'ESCROW_LOCKED', orderId, paymentId });
+  } catch (err) {
+    res.status(500).json({ error: safeErrorMessage(err) });
+  }
+});
+
+// Razorpay Webhook Listener (HMAC-SHA256 Verified)
+app.post('/api/payments/webhook', async (req, res) => {
+  try {
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (!webhookSecret) {
+      return res.status(503).json({ error: 'Webhook secret not configured.' });
+    }
+    const sig = req.headers['x-razorpay-signature'];
+    const expected = crypto.createHmac('sha256', webhookSecret).update(JSON.stringify(req.body || {})).digest('hex');
+    if (!sig || String(sig) !== expected) {
+      return res.status(401).json({ error: 'Invalid webhook signature.' });
+    }
+    const event = req.body?.event;
+    const orderId = req.body?.payload?.payment?.entity?.order_id;
+    const paymentId = req.body?.payload?.payment?.entity?.id;
+    if (event === 'payment.captured' && orderId && isRealDbConfigured) {
+      await sql`
+        UPDATE payment_orders
+        SET gateway_payment_id = ${paymentId || null}, status = 'ESCROW_LOCKED', updated_at = now()
+        WHERE gateway_order_id = ${orderId};
+      `.catch(() => {});
+    }
+    res.json({ received: true });
+  } catch (err) {
+    res.status(500).json({ error: safeErrorMessage(err) });
+  }
+});
+
+// Global Express Error Sanitizer
+app.use((err, _req, res, _next) => {
+  captureException(err);
+  res.status(err?.status || 500).json({ error: safeErrorMessage(err) });
 });
 
 async function startServer() {

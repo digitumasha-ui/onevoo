@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, lazy, Suspense } from "react";
 import { useNotifications } from "../context/NotificationContext";
 import Logo from "./Logo";
-import AdminReelModeration from "./AdminReelModeration";
+const AdminReelModeration = lazy(() => import("./AdminReelModeration"));
 
 const API_BASE = "/api";
 
@@ -1275,7 +1275,9 @@ export default function EnterpriseConsole() {
           ========================================================================= */}
       {activeTab === "moderation" && (
         <div style={{ marginTop: "24px" }}>
-          <AdminReelModeration isOpen={true} />
+          <Suspense fallback={<div style={{ padding: "24px", color: "var(--text-muted)" }}>Loading moderation desk…</div>}>
+            <AdminReelModeration isOpen={true} />
+          </Suspense>
         </div>
       )}
 

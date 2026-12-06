@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, lazy, Suspense } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
@@ -8,7 +8,7 @@ import Logo from "./Logo";
 import UserAvatar from "./UserAvatar";
 import AvatarPickerModal from "./AvatarPickerModal";
 import NotificationCenter from "./NotificationCenter";
-import AdminReelModeration from "./AdminReelModeration";
+const AdminReelModeration = lazy(() => import("./AdminReelModeration"));
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -391,7 +391,9 @@ export default function Navbar() {
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <AdminReelModeration isOpen={true} onClose={() => setModerationOpen(false)} />
+            <Suspense fallback={null}>
+              <AdminReelModeration isOpen={true} onClose={() => setModerationOpen(false)} />
+            </Suspense>
           </div>
         </div>
       )}

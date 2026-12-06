@@ -93,10 +93,29 @@ export const NotificationProvider = ({ children }) => {
     const onFocus = () => refreshNotifications();
     window.addEventListener("focus", onFocus);
     window.addEventListener("storage", onFocus);
+
+    let eventSource = null;
+    const activeUser = getActiveUser();
+    if (activeUser?.email && typeof EventSource !== "undefined") {
+      try {
+        eventSource = new EventSource(
+          `/api/notifications/stream?email=${encodeURIComponent(activeUser.email)}`
+        );
+        eventSource.addEventListener("notification", () => {
+          refreshNotifications();
+        });
+      } catch {
+        // SSE fallback handled by 15s polling
+      }
+    }
+
     return () => {
       clearInterval(interval);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("storage", onFocus);
+      if (eventSource) {
+        eventSource.close();
+      }
     };
   }, [refreshNotifications]);
 

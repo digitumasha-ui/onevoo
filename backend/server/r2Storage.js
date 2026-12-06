@@ -118,7 +118,7 @@ export async function getPresignedR2UploadUrl({
     return {
       success: true,
       mode: 'simulation',
-      uploadUrl: `http://localhost:3001/api/public/videos/upload-simulated?key=${encodeURIComponent(key)}`,
+      uploadUrl: `${process.env.BACKEND_PUBLIC_URL || 'http://localhost:3001'}/api/public/videos/upload-simulated?key=${encodeURIComponent(key)}`,
       publicUrl: getR2PublicUrl(key),
       key,
       expiresIn,
