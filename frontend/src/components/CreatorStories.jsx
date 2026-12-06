@@ -482,22 +482,28 @@ export default function CreatorStories() {
         }}
       >
         <div className="creator-cta-info" style={{ display: "flex", alignItems: "center", gap: "16px", flex: "1 1 360px" }}>
-          <div className="creator-avatars-cluster" style={{ display: "flex", flexShrink: 0, marginLeft: "10px" }}>
-            {DIVERSE_AVATARS.slice(0, 4).map((avatarUrl, i) => (
-              <img
-                key={i}
-                src={avatarUrl}
-                alt="Verified Onevoo Creator"
-                style={{
-                  width: "38px",
-                  height: "38px",
-                  borderRadius: "50%",
-                  border: "2px solid #0b0d13",
-                  marginLeft: "-10px",
-                  objectFit: "cover",
-                }}
-              />
-            ))}
+          <div
+            style={{
+              width: "42px",
+              height: "42px",
+              borderRadius: "12px",
+              background: "rgba(167, 243, 107, 0.12)",
+              border: "1px solid rgba(167, 243, 107, 0.3)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
+            <img
+              src="/onevoo-icon.png"
+              alt="Onevoo Creator Verification"
+              width={26}
+              height={26}
+              loading="lazy"
+              decoding="async"
+              style={{ width: "26px", height: "26px", objectFit: "contain" }}
+            />
           </div>
 
           <div>
