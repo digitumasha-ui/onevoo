@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
@@ -192,9 +193,41 @@ const sensitiveAuthLimiter = rateLimit({
 app.use('/api/auth/', sensitiveAuthLimiter);
 app.use('/api/email/', sensitiveAuthLimiter);
 
-app.use(cors({ origin: true, credentials: true }));
+const ALLOWED_ORIGINS = new Set(
+  [
+    'https://www.onevoo.in',
+    'https://onevoo.in',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:3001',
+    process.env.FRONTEND_URL,
+  ].filter(Boolean)
+);
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: false,
+  })
+);
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || ALLOWED_ORIGINS.has(origin) || process.env.NODE_ENV !== 'production') {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS policy'));
+    },
+    credentials: true,
+  })
+);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+function safeErrorMessage(err, fallback = 'An unexpected server error occurred.') {
+  if (process.env.NODE_ENV === 'production') return fallback;
+  return err?.message || fallback;
+}
 
 // Middleware to authenticate JWT Token
 const authenticateToken = async (req, res, next) => {
@@ -1512,13 +1545,13 @@ app.get('/api/auth/users', async (req, res) => {
   }
 });
 
-// 8. Forgot / Reset Password Endpoint
+// 8. Forgot / Reset Password Endpoint (OTP-Verified)
 app.post('/api/auth/reset-password', async (req, res) => {
   try {
-    const { email, newPassword } = req.body;
+    const { email, newPassword, resetCode } = req.body;
 
-    if (!email || !newPassword) {
-      return res.status(400).json({ error: 'Email and new password are required' });
+    if (!email || !newPassword || !resetCode) {
+      return res.status(400).json({ error: 'Email, 6-digit verification code, and new password are required.' });
     }
 
     if (newPassword.length < 8) {
@@ -1526,6 +1559,25 @@ app.post('/api/auth/reset-password', async (req, res) => {
     }
 
     const cleanEmail = email.toLowerCase().trim();
+    const otpRecord = EMAIL_OTP_STORE.get(cleanEmail);
+
+    if (!otpRecord) {
+      return res.status(400).json({ error: 'Verification code not found or expired. Please request a new code.' });
+    }
+    if (Date.now() > otpRecord.expiresAt) {
+      EMAIL_OTP_STORE.delete(cleanEmail);
+      return res.status(400).json({ error: 'Verification code has expired. Please request a new code.' });
+    }
+    if (otpRecord.attempts >= 5) {
+      EMAIL_OTP_STORE.delete(cleanEmail);
+      return res.status(429).json({ error: 'Too many incorrect code attempts. Please request a fresh code.' });
+    }
+    if (String(resetCode).trim() !== String(otpRecord.code).trim()) {
+      otpRecord.attempts += 1;
+      return res.status(400).json({ error: 'Invalid 6-digit verification code.' });
+    }
+
+    EMAIL_OTP_STORE.delete(cleanEmail);
     const salt = await bcrypt.genSalt(10);
     const newPasswordHash = await bcrypt.hash(newPassword, salt);
 
@@ -1648,7 +1700,7 @@ app.post('/api/fx/quote', (req, res) => {
   }
 });
 
-app.post('/api/fx/hedge-contract', async (req, res) => {
+app.post('/api/fx/hedge-contract', authenticateToken, async (req, res) => {
   try {
     const {
       dealTitle = 'Global Brand Campaign',
@@ -1762,7 +1814,7 @@ app.post('/api/factoring/evaluate', (req, res) => {
   }
 });
 
-app.post('/api/factoring/disburse', async (req, res) => {
+app.post('/api/factoring/disburse', authenticateToken, async (req, res) => {
   try {
     const {
       dealTitle = 'Enterprise Brand Collab',
@@ -2040,7 +2092,7 @@ app.get('/api/esg/offsets', async (req, res) => {
 });
 
 // --- 5. Multi-Party Arbitrated Dispute Node ---
-app.post('/api/disputes/open', async (req, res) => {
+app.post('/api/disputes/open', authenticateToken, async (req, res) => {
   try {
     const {
       dealTitle = 'Autumn Lookbook Campaign',
@@ -2087,7 +2139,7 @@ app.post('/api/disputes/open', async (req, res) => {
   }
 });
 
-app.post('/api/disputes/auto-settle', async (req, res) => {
+app.post('/api/disputes/auto-settle', requireAdmin, async (req, res) => {
   try {
     const {
       disputeId,
@@ -2130,7 +2182,7 @@ app.post('/api/disputes/auto-settle', async (req, res) => {
   }
 });
 
-app.post('/api/disputes/escalate', async (req, res) => {
+app.post('/api/disputes/escalate', requireAdmin, async (req, res) => {
   try {
     const { disputeId, notes = 'Escalated to third-party professional mediation panel.' } = req.body;
 
@@ -2887,13 +2939,16 @@ app.post('/api/reels/:id/discard', async (req, res) => {
   return app._router.handle({ ...req, url: `/api/reels/${req.params.id}/reject` }, res);
 });
 
-// 6. Delete Reel Submission (Verifies Ownership & Deletes Secured Cloudinary Asset)
+// 6. Delete Reel Submission (Verifies Auth & Ownership + Deletes Secured Cloudinary Asset)
 app.delete('/api/reels/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const authUser = resolveAuthUser(req);
-    const requesterEmail = (authUser?.email || req.query.email || '').toLowerCase().trim();
-    const isAdmin = authUser?.role === 'admin';
+    if (!authUser?.email) {
+      return res.status(401).json({ error: 'Authentication required to delete a story.' });
+    }
+    const requesterEmail = authUser.email.toLowerCase().trim();
+    const isAdmin = authUser.role === 'admin';
 
     if (!isRealDbConfigured) {
       const idx = IN_MEMORY_REELS.findIndex(r => String(r.id) === String(id));
@@ -2901,7 +2956,7 @@ app.delete('/api/reels/:id', async (req, res) => {
         return res.status(404).json({ error: 'Reel submission not found.' });
       }
       const target = IN_MEMORY_REELS[idx];
-      if (!isAdmin && requesterEmail && target.creator_email?.toLowerCase().trim() !== requesterEmail) {
+      if (!isAdmin && target.creator_email?.toLowerCase().trim() !== requesterEmail) {
         return res.status(403).json({ error: 'Not authorized to delete another creator profile story.' });
       }
       if (target.cloudinary_public_id) {
@@ -2916,7 +2971,7 @@ app.delete('/api/reels/:id', async (req, res) => {
       return res.status(404).json({ error: 'Reel submission not found.' });
     }
     const target = existing[0];
-    if (!isAdmin && requesterEmail && target.creator_email?.toLowerCase().trim() !== requesterEmail) {
+    if (!isAdmin && target.creator_email?.toLowerCase().trim() !== requesterEmail) {
       return res.status(403).json({ error: 'Not authorized to delete another creator profile story.' });
     }
     if (target.cloudinary_public_id) {
@@ -3007,30 +3062,25 @@ app.put('/api/notifications/:id/read', async (req, res) => {
   }
 });
 
-app.post('/api/notifications/clear', async (req, res) => {
+app.post('/api/notifications/clear', authenticateToken, async (req, res) => {
   try {
-    const { email } = req.body;
+    const targetEmail = req.userRole === 'admin' && req.body?.email ? req.body.email.toLowerCase().trim() : req.email?.toLowerCase().trim();
+    if (!targetEmail) {
+      return res.status(400).json({ error: 'User email required to clear notifications.' });
+    }
     if (!isRealDbConfigured) {
-      if (email) {
-        for (let i = IN_MEMORY_NOTIFICATIONS.length - 1; i >= 0; i--) {
-          if (IN_MEMORY_NOTIFICATIONS[i].user_email?.toLowerCase().trim() === email.toLowerCase().trim()) {
-            IN_MEMORY_NOTIFICATIONS.splice(i, 1);
-          }
+      for (let i = IN_MEMORY_NOTIFICATIONS.length - 1; i >= 0; i--) {
+        if (IN_MEMORY_NOTIFICATIONS[i].user_email?.toLowerCase().trim() === targetEmail) {
+          IN_MEMORY_NOTIFICATIONS.splice(i, 1);
         }
-      } else {
-        IN_MEMORY_NOTIFICATIONS.length = 0;
       }
       return res.json({ success: true });
     }
 
-    if (email) {
-      await sql`DELETE FROM user_notifications WHERE user_email = ${email.toLowerCase().trim()};`;
-    } else {
-      await sql`DELETE FROM user_notifications;`;
-    }
+    await sql`DELETE FROM user_notifications WHERE user_email = ${targetEmail};`;
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: safeErrorMessage(err) });
   }
 });
 
@@ -3488,7 +3538,7 @@ app.post('/api/deals/optimize-quote', (req, res) => {
 });
 
 // 4. Auto-Mitigate Deal Risk Action
-app.post('/api/deals/auto-mitigate', async (req, res) => {
+app.post('/api/deals/auto-mitigate', authenticateToken, async (req, res) => {
   try {
     const { dealId = 'deal-2', dealBrand = 'Samsung Mobile' } = req.body;
 
@@ -3532,9 +3582,10 @@ app.post('/api/deals/auto-mitigate', async (req, res) => {
 // =========================================================================
 
 // 1. Fetch Creator Verification & KYC Status
-app.get('/api/kyc/status', async (req, res) => {
+app.get('/api/kyc/status', authenticateToken, async (req, res) => {
   try {
-    const { email, creatorId } = req.query;
+    const email = req.userRole === 'admin' && req.query.email ? req.query.email : req.email;
+    const creatorId = req.userRole === 'admin' && req.query.creatorId ? req.query.creatorId : req.userId;
     let query;
 
     if (creatorId) {
@@ -3697,22 +3748,22 @@ app.post('/api/social/instagram-connect', async (req, res) => {
 });
 
 // 3. Ingest Government KYC (Aadhaar & PAN) and Cryptographic E-Signature
-app.post('/api/kyc/submit', async (req, res) => {
+app.post('/api/kyc/submit', authenticateToken, async (req, res) => {
   try {
     const {
-      creatorId = null,
-      email = 'creator@onevoo.com',
-      legalName = 'Tanvi Ramesh Sharma',
-      panNumber = 'ABCDE1234F',
-      aadhaarNumber = '987654321012',
-      bankAccountNumber = '918273645012',
-      ifscCode = 'HDFC0001234',
-      upiId = 'tanvi@okaxis',
+      legalName = '',
+      panNumber = '',
+      aadhaarNumber = '',
+      bankAccountNumber = '',
+      ifscCode = '',
+      upiId = '',
       selfieUrl = null,
       signatureVector = '',
       agreementType = '5_YEAR_GROWTH',
       agreementTerms = { term: '5-Year Exclusive Growth', escrow_guaranteed: true, rev_share: '85/15' },
     } = req.body;
+    const creatorId = req.userId;
+    const email = req.email;
 
     if (!legalName || !panNumber) {
       return res.status(400).json({ error: 'Legal Name on PAN and PAN number are required.' });

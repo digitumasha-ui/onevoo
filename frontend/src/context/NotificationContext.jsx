@@ -177,9 +177,13 @@ export const NotificationProvider = ({ children }) => {
     setNotifications([]);
     try {
       const user = getActiveUser();
+      const token = localStorage.getItem("onevoo_token");
       await fetch("/api/notifications/clear", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ email: user?.email || null }),
       });
     } catch {

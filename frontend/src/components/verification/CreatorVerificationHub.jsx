@@ -41,7 +41,10 @@ export default function CreatorVerificationHub({ onClose, onVerified }) {
     const fetchStatus = async () => {
       try {
         const userEmail = user?.email || 'creator@onevoo.com';
-        const res = await fetch(`/api/kyc/status?email=${encodeURIComponent(userEmail)}`);
+        const token = localStorage.getItem('onevoo_token');
+        const res = await fetch(`/api/kyc/status?email=${encodeURIComponent(userEmail)}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
         const data = await res.json();
         if (data.verification) {
           setVerificationData(data.verification);
@@ -171,9 +174,13 @@ export default function CreatorVerificationHub({ onClose, onVerified }) {
         },
       };
 
+      const token = localStorage.getItem('onevoo_token');
       const res = await fetch('/api/kyc/submit', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify(payload),
       });
 

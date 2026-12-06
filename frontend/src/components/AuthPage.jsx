@@ -105,8 +105,8 @@ export default function AuthPage() {
     }
   };
 
-  // 2. Forgot Password - Step 1: Send Reset Code
-  const handleSendResetCode = (e) => {
+  // 2. Forgot Password - Step 1: Send Reset Code via Backend Email OTP
+  const handleSendResetCode = async (e) => {
     e.preventDefault();
     setMessage("");
     setMessageType("error");
@@ -117,18 +117,30 @@ export default function AuthPage() {
     }
 
     setBusy(true);
-    setTimeout(() => {
-      const code = String(Math.floor(100000 + Math.random() * 900000));
+    try {
+      const res = await fetch("/api/email/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: targetEmail.trim(), name: "Onevoo User" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Unable to send verification code.");
+      }
       setForgotState((prev) => ({
         ...prev,
-        email: targetEmail,
-        generatedCode: code,
-        step: 2
+        email: targetEmail.trim(),
+        generatedCode: "",
+        step: 2,
       }));
       setMessageType("success");
-      setMessage(`⚡ Neon Security Reset Key generated for ${targetEmail}`);
+      setMessage(`✓ 6-digit verification code sent to ${targetEmail.trim()}. Check your inbox.`);
+    } catch (err) {
+      setMessageType("error");
+      setMessage(err.message || "Failed to send verification code.");
+    } finally {
       setBusy(false);
-    }, 400);
+    }
   };
 
   // 3. Forgot Password - Step 2: Verify Code & Update Password
@@ -349,47 +361,6 @@ export default function AuthPage() {
                 </form>
               ) : (
                 <form onSubmit={handleResetPasswordSubmit} className="auth-form">
-                  {forgotState.generatedCode && (
-                    <div
-                      style={{
-                        padding: "14px",
-                        borderRadius: "12px",
-                        marginBottom: "18px",
-                        background: "rgba(139, 92, 246, 0.12)",
-                        border: "1px solid rgba(139, 92, 246, 0.35)",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center"
-                      }}
-                    >
-                      <div>
-                        <span style={{ fontSize: "10px", color: "#f59e0b", display: "block", fontFamily: "var(--font-mono)" }}>
-                          ⚡ NEON SECURITY CODE:
-                        </span>
-                        <span style={{ fontSize: "20px", fontWeight: 800, color: "#10b981", letterSpacing: "0.2em", fontFamily: "var(--font-mono)" }}>
-                          {forgotState.generatedCode}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setForgotState((prev) => ({ ...prev, enteredCode: forgotState.generatedCode }))}
-                        style={{
-                          background: "rgba(16, 185, 129, 0.15)",
-                          border: "1px solid #10b981",
-                          color: "#10b981",
-                          padding: "6px 12px",
-                          borderRadius: "8px",
-                          fontSize: "11px",
-                          fontWeight: 700,
-                          cursor: "pointer",
-                          fontFamily: "var(--font-mono)"
-                        }}
-                      >
-                        ⚡ 1-Click Fill
-                      </button>
-                    </div>
-                  )}
-
                   <div className="form-group">
                     <label htmlFor="enteredCode">
                       <span>🔑</span> 6-Digit Security Code
