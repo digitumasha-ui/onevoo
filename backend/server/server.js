@@ -201,6 +201,8 @@ const ALLOWED_ORIGINS = new Set(
     'http://127.0.0.1:5173',
     'http://localhost:3001',
     process.env.FRONTEND_URL,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : null,
   ].filter(Boolean)
 );
 
